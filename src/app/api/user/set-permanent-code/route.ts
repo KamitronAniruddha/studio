@@ -43,6 +43,6 @@ export async function POST(req: Request) {
         return NextResponse.json({ error: "Invalid request body." }, { status: 400 });
     }
     console.error('Set Permanent Code API Error:', error);
-    return NextResponse.json({ error: 'An internal server error occurred.' }, { status: 500 });
+    return NextResponse.json({ error: 'An internal server error occurred: ' + error.message }, { status: 500 });
   }
 }

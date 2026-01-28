@@ -32,6 +32,6 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Invalid request body." }, { status: 400 });
     }
     console.error("Signup API Error:", error);
-    return NextResponse.json({ error: "Could not create user due to an internal error." }, { status: 500 });
+    return NextResponse.json({ error: "Could not create user: " + error.message }, { status: 500 });
   }
 }

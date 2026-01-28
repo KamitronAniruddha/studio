@@ -57,6 +57,6 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: `Unauthorized: ${error.message}` }, { status: 401 });
     }
     console.error('Generate Code API Error:', error);
-    return NextResponse.json({ error: 'An internal server error occurred.' }, { status: 500 });
+    return NextResponse.json({ error: 'An internal server error occurred: ' + error.message }, { status: 500 });
   }
 }
