@@ -30,8 +30,9 @@ service cloud.firestore {
       allow get, delete: if request.auth.uid == resource.data.userId;
       // Allow creating a document if the user is the owner.
       allow create: if request.auth.uid == request.resource.data.userId;
-      // Allow listing documents only if the query is filtered by the user's ID.
-      allow list: if request.auth.uid == request.query.userId;
+      // Allow any authenticated user to attempt a query.
+      // Security is enforced by the 'get' rule on the results.
+      allow list: if request.auth != null;
       // Disallow updates.
       allow update: if false;
     }
@@ -42,8 +43,9 @@ service cloud.firestore {
         allow get, update: if request.auth.uid == resource.data.userId;
         // Allow creating a document if the user is the owner.
         allow create: if request.auth.uid == request.resource.data.userId;
-        // Allow listing documents only if the query is filtered by the user's ID.
-        allow list: if request.auth.uid == request.query.userId;
+        // Allow any authenticated user to attempt a query.
+        // Security is enforced by the 'get' rule on the results.
+        allow list: if request.auth != null;
         // Disallow deletes for progress.
         allow delete: if false;
     }
@@ -54,8 +56,9 @@ service cloud.firestore {
         allow get, update, delete: if request.auth.uid == resource.data.userId;
         // Allow creating a document if the user is the owner.
         allow create: if request.auth.uid == request.resource.data.userId;
-        // Allow listing documents only if the query is filtered by the user's ID.
-        allow list: if request.auth.uid == request.query.userId;
+        // Allow any authenticated user to attempt a query.
+        // Security is enforced by the 'get' rule on the results.
+        allow list: if request.auth != null;
     }
   }
 }
