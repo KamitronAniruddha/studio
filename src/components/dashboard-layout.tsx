@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import {
   BookOpen,
   FlaskConical,
@@ -44,6 +44,7 @@ const userAvatar = PlaceHolderImages.find((img) => img.id === 'user-avatar');
 
 export function DashboardLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
   const { user } = useUser();
   const auth = getAuth();
 
@@ -75,7 +76,14 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
               <SidebarMenuItem key={item.href}>
                 <SidebarMenuButton
                   asChild
-                  isActive={pathname.startsWith(item.href) && (item.href !== '/dashboard' || pathname === '/dashboard')}
+                  isActive={
+                    item.href === '/dashboard/chemistry'
+                      ? pathname.startsWith('/dashboard/chemistry') ||
+                        pathname.startsWith('/dashboard/physical-chemistry') ||
+                        pathname.startsWith('/dashboard/organic-chemistry') ||
+                        pathname.startsWith('/dashboard/inorganic-chemistry')
+                      : pathname === item.href
+                  }
                   tooltip={{ children: item.label, side: 'right' }}
                 >
                   <Link href={item.href}>
@@ -108,7 +116,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
             <DropdownMenuContent className="w-56 mb-2" side="top" align="start">
               <DropdownMenuLabel>My Account</DropdownMenuLabel>
               <DropdownMenuSeparator />
-              <DropdownMenuItem>
+              <DropdownMenuItem onClick={() => router.push('/dashboard/profile')}>
                 <UserIcon className="mr-2 h-4 w-4" />
                 <span>Profile</span>
               </DropdownMenuItem>

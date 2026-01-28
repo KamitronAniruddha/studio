@@ -30,15 +30,16 @@
         "dailyStudyGoal": {
           "type": "string",
           "description": "The user's daily study goal."
+        },
+        "loginCode": {
+          "type": "string",
+          "description": "The user's unique, shareable login code."
         }
       },
       "required": [
         "id",
         "name",
-        "email",
-        "classLevel",
-        "targetYear",
-        "dailyStudyGoal"
+        "email"
       ]
     },
     "Chapter": {
@@ -168,6 +169,20 @@
         "isAiGenerated",
         "createdAt"
       ]
+    },
+    "LoginCode": {
+      "title": "Login Code",
+      "type": "object",
+      "description": "Represents a unique login code for a user, mapping the code to a user ID.",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "The UID of the user this code belongs to."
+        }
+      },
+      "required": [
+        "userId"
+      ]
     }
   },
   "auth": {
@@ -273,8 +288,24 @@
             }
           ]
         }
+      },
+      {
+        "path": "/loginCodes/{loginCode}",
+        "definition": {
+          "entityName": "LoginCode",
+          "schema": {
+            "$ref": "#/backend/entities/LoginCode"
+          },
+          "description": "Stores unique login codes mapped to user IDs for an alternative login method. Read is public for lookup, write is restricted to owners.",
+          "params": [
+            {
+              "name": "loginCode",
+              "description": "The unique 6-8 character alphanumeric login code."
+            }
+          ]
+        }
       }
     ],
-    "reasoning": "The Firestore structure is designed to optimize for real-time updates, scalability, and secure access control, adhering to Authorization Independence (CRITICAL). The structure prioritizes path-based ownership and denormalization to avoid complex `get()` calls in security rules. \n\n*   `/users/{userId}`: Stores user profile information. This path enables straightforward security rules based on `request.auth.uid == userId`.\n*   `/chapters/{chapterId}`: Contains the preloaded NEET syllabus data. This is a global collection accessible for reading by all users.\n*   `/users/{userId}/userChapterProgress/{userChapterProgressId}`: This subcollection tracks each user's progress on individual chapters. The `userId` is embedded in the path, ensuring clear ownership. No denormalization is needed here as access control is directly tied to the path. The `chapterId` is included in the document. This enables secure list operations based on `request.auth.uid == userId`.\n*   `/users/{userId}/userChapterProgress/{userChapterProgressId}/revisionReminders/{revisionReminderId}`: Stores revision reminders associated with user chapter progress.  The `userId` is embedded in the parent path, guaranteeing that only the user can access their reminders. This supports QAPs due to path-based ownership and avoids the need for filtering.\n*   `/users/{userId}/quotes/{quoteId}`: Stores motivational quotes for each user. Nesting under the user's document ensures that only the authenticated user can access their own quotes, enforcing strict data privacy.\n\nThis structure allows for simple and robust security rules, eliminating the need for complex `get()` calls and ensuring that list operations are secure. The design is scalable and easily debuggable due to its clear authorization model and separation of data with different access requirements."
+    "reasoning": "The Firestore structure is designed to optimize for real-time updates, scalability, and secure access control, adhering to Authorization Independence (CRITICAL). The structure prioritizes path-based ownership and denormalization to avoid complex `get()` calls in security rules. \n\n*   `/users/{userId}`: Stores user profile information. This path enables straightforward security rules based on `request.auth.uid == userId`.\n*   `/chapters/{chapterId}`: Contains the preloaded NEET syllabus data. This is a global collection accessible for reading by all users.\n*   `/users/{userId}/userChapterProgress/{userChapterProgressId}`: This subcollection tracks each user's progress on individual chapters. The `userId` is embedded in the path, ensuring clear ownership. No denormalization is needed here as access control is directly tied to the path. The `chapterId` is included in the document. This enables secure list operations based on `request.auth.uid == userId`.\n*   `/users/{userId}/userChapterProgress/{userChapterProgressId}/revisionReminders/{revisionReminderId}`: Stores revision reminders associated with user chapter progress.  The `userId` is embedded in the parent path, guaranteeing that only the user can access their reminders. This supports QAPs due to path-based ownership and avoids the need for filtering.\n*   `/users/{userId}/quotes/{quoteId}`: Stores motivational quotes for each user. Nesting under the user's document ensures that only the authenticated user can access their own quotes, enforcing strict data privacy.\n*   `/loginCodes/{loginCode}`: Stores unique login codes to enable a custom authentication flow. The collection is publicly readable to allow code lookup during login, but writes are restricted to the user who owns the code, ensuring security. Using the code itself as the document ID guarantees uniqueness.\n\nThis structure allows for simple and robust security rules, eliminating the need for complex `get()` calls and ensuring that list operations are secure. The design is scalable and easily debuggable due to its clear authorization model and separation of data with different access requirements."
   }
 }

@@ -9,13 +9,14 @@
  * - /users/{userId}/userChapterProgress/{userChapterProgressId}: Private progress data for a specific chapter. Only the owner has access.
  * - /users/{userId}/userChapterProgress/{userChapterProgressId}/revisionReminders/{revisionReminderId}: Private reminders. Only the owner has access.
  * - /users/{userId}/quotes/{quoteId}: Private motivational quotes. Only the owner has access.
+ * - /loginCodes/{loginCode}: Publicly readable mapping of unique login codes to user IDs.
  * - /chapters/{chapterId}: Public, read-only data for the NEET syllabus.
  *
  * Key Security Decisions:
  * - Default Deny: All access is denied by default and only explicitly granted.
  * - User Data Privacy: A user can NEVER read, list, or write another user's data. This is enforced by nesting data under `/users/{userId}`.
  * - No User Listing: It is not possible for any client to query the top-level `/users` collection to get a list of all application users.
- * - Public Data Segregation: Publicly readable data (`/chapters`) is stored in its own top-level collection, completely separate from private user data. This makes public list queries safe and performant.
+ * - Public Data Segregation: Publicly readable data (`/chapters`, `/loginCodes`) is stored in its own top-level collection, separate from private user data. This makes public lookups safe and performant.
  * - Admin-Only Writes for Global Data: Client-side writes to the public `/chapters` collection are disabled. This data is assumed to be preloaded or managed by backend administrators.
  */
 rules_version = '2';
@@ -121,6 +122,24 @@ service cloud.firestore {
       allow create: if isOwner(userId) && request.resource.data.userId == userId;
       allow update: if false; // Quotes are immutable
       allow delete: if isExistingOwner(userId);
+    }
+
+    /**
+     * @description Stores unique login codes mapped to user IDs for an alternative login method.
+     * @path /loginCodes/{loginCode}
+     * @allow (get) Anyone can read a code document to verify it for login.
+     * @deny (list) Listing all codes is forbidden.
+     * @allow (create) An authenticated user can create a login code for themselves.
+     * @deny (update) Codes are immutable.
+     * @allow (delete) The owner can delete their code.
+     * @principle Enables a custom auth flow while securing code creation and deletion to the owner.
+     */
+    match /loginCodes/{loginCode} {
+      allow get: if true;
+      allow list: if false;
+      allow create: if isOwner(request.resource.data.userId);
+      allow update: if false;
+      allow delete: if isExistingOwner(resource.data.userId);
     }
   }
 }

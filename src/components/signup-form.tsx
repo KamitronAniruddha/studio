@@ -19,11 +19,11 @@ import {
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { NeetProgressLogo } from '@/components/icons';
-import { useAuth, useUser } from '@/firebase';
-import { initiateEmailSignUp } from '@/firebase/non-blocking-login';
+import { useAuth, useUser, useFirestore, initiateEmailSignUp, setDocumentNonBlocking } from '@/firebase';
 import { useToast } from '@/hooks/use-toast';
 import { FirebaseError } from 'firebase/app';
 import { Loader2 } from 'lucide-react';
+import { doc } from 'firebase/firestore';
 
 const formSchema = z.object({
   name: z.string().min(1, { message: 'Name is required.' }),
@@ -34,6 +34,7 @@ const formSchema = z.object({
 export default function SignupForm() {
   const router = useRouter();
   const auth = useAuth();
+  const firestore = useFirestore();
   const { user } = useUser();
   const { toast } = useToast();
   const [isLoading, setIsLoading] = useState(false);
@@ -56,11 +57,25 @@ export default function SignupForm() {
   function onSubmit(values: z.infer<typeof formSchema>) {
     setIsLoading(true);
     initiateEmailSignUp(auth, values.email, values.password)
-      .then(() => {
+      .then((userCredential) => {
         toast({
           title: 'Creating account...',
           description: 'You will be redirected shortly.',
         });
+        const user = userCredential.user;
+        // Create user document in Firestore after successful sign-up
+        if (user && firestore) {
+          const userDocRef = doc(firestore, 'users', user.uid);
+          const newUserProfile = {
+            id: user.uid,
+            name: values.name,
+            email: user.email,
+            classLevel: '12', // Default value
+            targetYear: new Date().getFullYear() + 1, // Default value
+            dailyStudyGoal: '2 hours', // Default value
+          };
+          setDocumentNonBlocking(userDocRef, newUserProfile, { merge: false });
+        }
       })
       .catch((error: FirebaseError) => {
         let description = 'An unexpected error occurred. Please try again.';
