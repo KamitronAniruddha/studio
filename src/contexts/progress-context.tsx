@@ -97,8 +97,8 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
         }
       }));
 
-      // Non-blocking update to Firestore
-      setDocumentNonBlocking(docRef, updatedData, { merge: true });
+      // Non-blocking update to Firestore, now including the userId
+      setDocumentNonBlocking(docRef, { ...updatedData, userId: user.uid }, { merge: true });
 
     },
     [user, firestore, progress]
