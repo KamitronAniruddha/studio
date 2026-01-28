@@ -4,11 +4,12 @@ import { useState, useTransition, useEffect } from 'react';
 import { useUser, useFirestore, useDoc, useMemoFirebase, setDocumentNonBlocking } from '@/firebase';
 import { doc, getDoc, runTransaction } from 'firebase/firestore';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
-import { Loader2, KeyRound, Copy, RefreshCw } from 'lucide-react';
+import { Loader2, KeyRound, Copy, RefreshCw, Edit } from 'lucide-react';
 import { Skeleton } from './ui/skeleton';
 
 type UserProfile = {
@@ -34,7 +35,8 @@ export function ProfileClient() {
     const { user } = useUser();
     const firestore = useFirestore();
     const { toast } = useToast();
-    const [isGenerating, startGenerating] = useTransition();
+    const [isGeneratingCode, startGeneratingCode] = useTransition();
+    const [isSaving, startSaving] = useTransition();
 
     const userDocRef = useMemoFirebase(() => {
         if (!user || !firestore) return null;
@@ -42,6 +44,12 @@ export function ProfileClient() {
     }, [firestore, user]);
 
     const { data: userProfile, isLoading: isLoadingProfile } = useDoc<UserProfile>(userDocRef);
+
+    // State for edit mode
+    const [isEditing, setIsEditing] = useState(false);
+    const [name, setName] = useState('');
+    const [classLevel, setClassLevel] = useState('');
+    const [targetYear, setTargetYear] = useState<number>(new Date().getFullYear() + 1);
 
     // If profile doesn't exist for a logged-in user, create it.
     useEffect(() => {
@@ -62,11 +70,54 @@ export function ProfileClient() {
         }
     }, [isLoadingProfile, user, userProfile, firestore, userDocRef, toast]);
 
+    // Populate form state when profile data loads or editing is cancelled
+    useEffect(() => {
+        if (userProfile) {
+            setName(userProfile.name);
+            setClassLevel(userProfile.classLevel);
+            setTargetYear(userProfile.targetYear);
+        }
+    }, [userProfile]);
+
+    const handleEditClick = () => {
+        if(userProfile){
+            setName(userProfile.name);
+            setClassLevel(userProfile.classLevel);
+            setTargetYear(userProfile.targetYear);
+            setIsEditing(true);
+        }
+    };
+    
+    const handleCancelClick = () => {
+        setIsEditing(false);
+        // Reset state to original values from userProfile
+        if (userProfile) {
+            setName(userProfile.name);
+            setClassLevel(userProfile.classLevel);
+            setTargetYear(userProfile.targetYear);
+        }
+    };
+    
+    const handleSave = (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!userDocRef) return;
+
+        startSaving(() => {
+            const updatedProfile = {
+                name,
+                classLevel,
+                targetYear: Number(targetYear),
+            };
+            setDocumentNonBlocking(userDocRef, updatedProfile, { merge: true });
+            toast({ title: 'Profile Updated Successfully!' });
+            setIsEditing(false);
+        });
+    };
 
     const handleGenerateCode = () => {
         if (!user || !firestore || !userDocRef) return;
 
-        startGenerating(async () => {
+        startGeneratingCode(async () => {
             let newCode = '';
             let isCodeUnique = false;
             let attempts = 0;
@@ -134,45 +185,104 @@ export function ProfileClient() {
             toast({ title: 'Copied to clipboard!' });
         }
     };
+
+    const targetYears = Array.from({ length: 5 }, (_, i) => new Date().getFullYear() + i);
     
     return (
         <div className="grid gap-8 md:grid-cols-2">
-            <Card className="bg-card/50 backdrop-blur-sm">
+            <Card className="bg-card/50 backdrop-blur-sm flex flex-col">
                 <CardHeader>
                     <CardTitle>User Details</CardTitle>
                     <CardDescription>Your personal information.</CardDescription>
                 </CardHeader>
-                <CardContent className="space-y-4">
-                    {isLoadingProfile || !userProfile ? (
-                        <>
-                            <Skeleton className="h-6 w-1/4 mb-2" />
-                            <Skeleton className="h-8 w-3/4" />
-                            <Skeleton className="h-6 w-1/4 mt-4 mb-2" />
-                            <Skeleton className="h-8 w-full" />
-                            <Skeleton className="h-6 w-1/4 mt-4 mb-2" />
-                            <Skeleton className="h-8 w-1/2" />
-                        </>
-                    ) : (
-                        <>
-                            <div>
-                                <Label className="text-sm font-medium">Name</Label>
-                                <p className="text-lg font-semibold">{userProfile.name}</p>
-                            </div>
-                            <div>
-                                <Label className="text-sm font-medium">Email</Label>
-                                <p className="text-lg font-semibold">{userProfile.email}</p>
-                            </div>
-                             <div>
-                                <Label className="text-sm font-medium">Class Level</Label>
-                                <p className="text-lg font-semibold">{userProfile.classLevel}</p>
-                            </div>
-                            <div>
-                                <Label className="text-sm font-medium">Target Year</Label>
-                                <p className="text-lg font-semibold">{userProfile.targetYear}</p>
-                            </div>
-                        </>
+                 <form onSubmit={handleSave} className="flex flex-col flex-grow">
+                    <CardContent className="space-y-4 flex-grow">
+                        {isLoadingProfile || !userProfile ? (
+                            <>
+                                <Skeleton className="h-6 w-1/4 mb-2" />
+                                <Skeleton className="h-8 w-3/4" />
+                                <Skeleton className="h-6 w-1/4 mt-4 mb-2" />
+                                <Skeleton className="h-8 w-full" />
+                                <Skeleton className="h-6 w-1/4 mt-4 mb-2" />
+                                <Skeleton className="h-8 w-1/2" />
+                            </>
+                        ) : isEditing ? (
+                             <>
+                                <div>
+                                    <Label htmlFor="email" className="text-sm font-medium text-muted-foreground">Email</Label>
+                                    <p className="text-lg">{userProfile.email}</p>
+                                </div>
+                                <div>
+                                    <Label htmlFor="name">Name</Label>
+                                    <Input id="name" value={name} onChange={(e) => setName(e.target.value)} disabled={isSaving} />
+                                </div>
+                                <div>
+                                    <Label htmlFor="classLevel">Class Level</Label>
+                                    <Select value={classLevel} onValueChange={setClassLevel} disabled={isSaving}>
+                                        <SelectTrigger id="classLevel">
+                                            <SelectValue placeholder="Select class level" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="11">Class 11</SelectItem>
+                                            <SelectItem value="12">Class 12</SelectItem>
+                                            <SelectItem value="Dropper">Dropper</SelectItem>
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+                                <div>
+                                    <Label htmlFor="targetYear">Target Year</Label>
+                                    <Select value={String(targetYear)} onValueChange={(val) => setTargetYear(Number(val))} disabled={isSaving}>
+                                        <SelectTrigger id="targetYear">
+                                            <SelectValue placeholder="Select target year" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            {targetYears.map(year => (
+                                                <SelectItem key={year} value={String(year)}>{year}</SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+                            </>
+                        ) : (
+                            <>
+                                <div>
+                                    <Label className="text-sm font-medium">Name</Label>
+                                    <p className="text-lg font-semibold">{userProfile.name}</p>
+                                </div>
+                                <div>
+                                    <Label className="text-sm font-medium">Email</Label>
+                                    <p className="text-lg font-semibold">{userProfile.email}</p>
+                                </div>
+                                <div>
+                                    <Label className="text-sm font-medium">Class Level</Label>
+                                    <p className="text-lg font-semibold">{userProfile.classLevel}</p>
+                                </div>
+                                <div>
+                                    <Label className="text-sm font-medium">Target Year</Label>
+                                    <p className="text-lg font-semibold">{userProfile.targetYear}</p>
+                                </div>
+                            </>
+                        )}
+                    </CardContent>
+                    {!isLoadingProfile && userProfile && (
+                        <CardFooter className="justify-end gap-2">
+                           {isEditing ? (
+                                <>
+                                    <Button type="button" variant="ghost" onClick={handleCancelClick} disabled={isSaving}>Cancel</Button>
+                                    <Button type="submit" disabled={isSaving}>
+                                        {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                                        Save Changes
+                                    </Button>
+                                </>
+                           ) : (
+                                <Button type="button" variant="outline" onClick={handleEditClick}>
+                                    <Edit className="mr-2 h-4 w-4" />
+                                    Edit Profile
+                                </Button>
+                           )}
+                        </CardFooter>
                     )}
-                </CardContent>
+                 </form>
             </Card>
             <Card className="bg-card/50 backdrop-blur-sm">
                 <CardHeader>
@@ -205,12 +315,13 @@ export function ProfileClient() {
                     ) : (
                         <p className="text-center text-muted-foreground pt-4">You have not generated a login code yet.</p>
                     )}
-                    <Button onClick={handleGenerateCode} disabled={isGenerating || isLoadingProfile || !userProfile} className="w-full">
-                        {isGenerating ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : <RefreshCw className="mr-2 h-5 w-5" />}
-                        {isGenerating ? 'Generating...' : (userProfile?.loginCode ? 'Generate New Code' : 'Generate Code')}
+                    <Button onClick={handleGenerateCode} disabled={isGeneratingCode || isLoadingProfile || !userProfile} className="w-full">
+                        {isGeneratingCode ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : <RefreshCw className="mr-2 h-5 w-5" />}
+                        {isGeneratingCode ? 'Generating...' : (userProfile?.loginCode ? 'Generate New Code' : 'Generate Code')}
                     </Button>
                 </CardContent>
             </Card>
         </div>
     );
 }
+    
