@@ -1,8 +1,8 @@
 'use client';
 
 import { createContext, useState, useEffect, useCallback, type ReactNode } from 'react';
-import { collection, doc, onSnapshot } from 'firebase/firestore';
-import { useFirestore, useUser, setDocumentNonBlocking, WithId } from '@/firebase';
+import { collection, doc, onSnapshot, FirestoreError } from 'firebase/firestore';
+import { useFirestore, useUser, setDocumentNonBlocking, WithId, errorEmitter, FirestorePermissionError } from '@/firebase';
 import { ALL_SUBJECTS } from '@/lib/neet-syllabus';
 import type { Subject } from '@/lib/types';
 
@@ -57,27 +57,33 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
 
     const progressCollectionRef = collection(firestore, 'users', user.uid, 'userChapterProgress');
 
-    const unsubscribe = onSnapshot(progressCollectionRef, (snapshot) => {
-      const newProgress = initialProgress();
-      let hasData = false;
-      snapshot.forEach((doc) => {
-        const data = doc.data();
-        const [subject, chapterId] = doc.id.split('___'); // e.g. physics___Units and Measurements
-        if (subject in newProgress && chapterId in newProgress[subject as Subject]) {
-          newProgress[subject as Subject][chapterId] = {
-            completed: data.completed ?? false,
-            questions: data.questions ?? 0,
-            confidence: data.confidence ?? 50,
-          };
-          hasData = true;
-        }
-      });
-      setProgress(newProgress);
-      setIsLoaded(true);
-    }, (error) => {
-        console.error("Error fetching progress: ", error);
-        setIsLoaded(true); // Still allow app to function
-    });
+    const unsubscribe = onSnapshot(
+      progressCollectionRef,
+      (snapshot) => {
+        const newProgress = initialProgress();
+        snapshot.forEach((doc) => {
+          const data = doc.data();
+          const [subject, chapterId] = doc.id.split('___'); // e.g. physics___Units and Measurements
+          if (subject in newProgress && chapterId in newProgress[subject as Subject]) {
+            newProgress[subject as Subject][chapterId] = {
+              completed: data.completed ?? false,
+              questions: data.questions ?? 0,
+              confidence: data.confidence ?? 50,
+            };
+          }
+        });
+        setProgress(newProgress);
+        setIsLoaded(true);
+      },
+      (error: FirestoreError) => {
+        const contextualError = new FirestorePermissionError({
+          operation: 'list',
+          path: progressCollectionRef.path,
+        });
+        errorEmitter.emit('permission-error', contextualError);
+        setIsLoaded(true); // Still allow app to function while error is surfaced
+      }
+    );
 
     return () => unsubscribe();
   }, [user, firestore]);
@@ -93,17 +99,16 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
       const updatedData = { ...currentChapterProgress, ...values };
 
       // Optimistic update
-      setProgress(prev => ({
+      setProgress((prev) => ({
         ...prev,
         [subject]: {
           ...prev[subject],
           [chapterId]: updatedData,
-        }
+        },
       }));
 
       // Non-blocking update to Firestore, now including the userId
       setDocumentNonBlocking(docRef, { ...updatedData, userId: user.uid }, { merge: true });
-
     },
     [user, firestore, progress]
   );
