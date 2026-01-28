@@ -117,78 +117,79 @@ export function ProfileClient() {
     const handleGenerateCode = () => {
         if (!user || !firestore || !userDocRef) return;
 
-        startGeneratingCode(async () => {
-            let newCode = '';
-            let isCodeUnique = false;
-            let attempts = 0;
-
-            // Loop to ensure the generated code is unique
-            while (!isCodeUnique && attempts < 10) {
-                newCode = generateCode();
-                const codeDocRef = doc(firestore, 'loginCodes', newCode);
-                const codeDoc = await getDoc(codeDocRef);
-                if (!codeDoc.exists()) {
-                    isCodeUnique = true;
-                }
-                attempts++;
-            }
-
-            if (!isCodeUnique) {
-                toast({
-                    variant: 'destructive',
-                    title: 'Error',
-                    description: 'Could not generate a unique code. Please try again later.',
-                });
-                return;
-            }
-
-            runTransaction(firestore, async (transaction) => {
-                const userDoc = await transaction.get(userDocRef);
-                if (!userDoc.exists()) {
-                    throw new Error("User profile does not exist yet. Please wait a moment and try again.");
-                }
-                const existingCode = userDoc.data()?.loginCode;
-
-                // 1. Delete the old code document if it exists
-                if (existingCode) {
-                    const oldCodeDocRef = doc(firestore, 'loginCodes', existingCode);
-                    transaction.delete(oldCodeDocRef);
-                }
-                
-                // 2. Create the new code document
-                const newCodeDocRef = doc(firestore, 'loginCodes', newCode);
-                transaction.set(newCodeDocRef, { userId: user.uid });
-
-                // 3. Update the user's profile with the new code
-                transaction.update(userDocRef, { loginCode: newCode });
-            })
-            .then(() => {
-                toast({
-                    title: 'New Login Code Generated!',
-                    description: 'You can now use this code for quick logins.',
-                });
-            })
-            .catch((error: any) => {
-                if (error && error.code && error.code.includes('permission-denied')) {
-                    // This is likely a Firestore permission error.
-                    // We assume the most likely point of failure is updating the user profile.
-                    errorEmitter.emit(
-                        'permission-error',
-                        new FirestorePermissionError({
-                            path: userDocRef.path,
-                            operation: 'update',
-                            requestResourceData: { loginCode: newCode },
-                        })
-                    );
-                } else {
-                    // For other errors (network, our custom thrown error, etc.)
+        startGeneratingCode(() => {
+            const findUniqueCodeAndRunTransaction = (attempts = 0) => {
+                if (attempts >= 10) {
                     toast({
                         variant: 'destructive',
-                        title: 'Transaction Error',
-                        description: error.message || 'Could not update login code. Please try again.',
+                        title: 'Error',
+                        description: 'Could not generate a unique code. Please try again later.',
                     });
+                    return;
                 }
-            });
+
+                const newCode = generateCode();
+                const codeDocRef = doc(firestore, 'loginCodes', newCode);
+
+                getDoc(codeDocRef)
+                    .then(codeDoc => {
+                        if (codeDoc.exists()) {
+                            // Code not unique, try again
+                            findUniqueCodeAndRunTransaction(attempts + 1);
+                        } else {
+                            // Code is unique, run the transaction
+                            runTransaction(firestore, async (transaction) => {
+                                const userDoc = await transaction.get(userDocRef);
+                                if (!userDoc.exists()) {
+                                    throw new Error("User profile does not exist yet. Please wait a moment and try again.");
+                                }
+                                const existingCode = userDoc.data()?.loginCode;
+
+                                // 1. Delete the old code document if it exists
+                                if (existingCode) {
+                                    const oldCodeDocRef = doc(firestore, 'loginCodes', existingCode);
+                                    transaction.delete(oldCodeDocRef);
+                                }
+                                
+                                // 2. Create the new code document
+                                const newCodeDocRef = doc(firestore, 'loginCodes', newCode);
+                                transaction.set(newCodeDocRef, { userId: user.uid });
+
+                                // 3. Update the user's profile with the new code
+                                transaction.update(userDocRef, { loginCode: newCode });
+                            })
+                            .then(() => {
+                                toast({
+                                    title: 'New Login Code Generated!',
+                                    description: 'You can now use this code for quick logins.',
+                                });
+                            })
+                            .catch((error: any) => {
+                                // This catch block handles failures from the transaction itself.
+                                errorEmitter.emit(
+                                    'permission-error',
+                                    new FirestorePermissionError({
+                                        path: userDocRef.path, // Assume failure is on user doc
+                                        operation: 'write', // Generic operation for transaction
+                                        requestResourceData: { loginCode: newCode },
+                                    })
+                                );
+                            });
+                        }
+                    })
+                    .catch(error => {
+                        // This catch block handles failures from getDoc on the loginCodes collection
+                        errorEmitter.emit(
+                            'permission-error',
+                            new FirestorePermissionError({
+                                path: codeDocRef.path,
+                                operation: 'get',
+                            })
+                        );
+                    });
+            };
+
+            findUniqueCodeAndRunTransaction();
         });
     };
 

@@ -1,10 +1,10 @@
 'use client';
 import { ProgressProvider } from '@/contexts/progress-context';
 import { DashboardLayout } from '@/components/dashboard-layout';
-import { useUser, useFirestore, errorEmitter, FirestorePermissionError } from '@/firebase';
+import { useUser, useFirestore, errorEmitter, FirestorePermissionError, setDocumentNonBlocking } from '@/firebase';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { doc, getDoc } from 'firebase/firestore';
 
 export default function Layout({ children }: { children: React.ReactNode }) {
   const { user, isUserLoading } = useUser();
@@ -27,42 +27,33 @@ export default function Layout({ children }: { children: React.ReactNode }) {
       
       setIsProfileReady(false);
 
-      const checkAndCreateProfile = async () => {
-        try {
-          const docSnap = await getDoc(userDocRef);
-          if (!docSnap.exists()) {
-            // Document doesn't exist, create it with default values.
-            const newUserProfile = {
-              id: user.uid,
-              name: user.displayName || user.email?.split('@')[0] || 'NEET Aspirant',
-              email: user.email,
-              classLevel: '12',
-              targetYear: new Date().getFullYear() + 1,
-              dailyStudyGoal: '2 hours',
-            };
-            try {
-              await setDoc(userDocRef, newUserProfile, { merge: false });
-            } catch (setErr) {
-               const permissionError = new FirestorePermissionError({
-                  path: userDocRef.path,
-                  operation: 'create',
-                  requestResourceData: newUserProfile,
-                });
-                errorEmitter.emit('permission-error', permissionError);
+      getDoc(userDocRef)
+        .then((docSnap) => {
+            if (!docSnap.exists()) {
+                // Document doesn't exist, create it non-blockingly.
+                const newUserProfile = {
+                  id: user.uid,
+                  name: user.displayName || user.email?.split('@')[0] || 'NEET Aspirant',
+                  email: user.email,
+                  classLevel: '12',
+                  targetYear: new Date().getFullYear() + 1,
+                  dailyStudyGoal: '2 hours',
+                };
+                // setDocumentNonBlocking already has built-in error handling
+                setDocumentNonBlocking(userDocRef, newUserProfile, { merge: false });
             }
-          }
-          // Whether it existed or we just created it, the profile is now ready.
-          setIsProfileReady(true);
-        } catch (getErr) {
-          const permissionError = new FirestorePermissionError({
-            path: userDocRef.path,
-            operation: 'get',
-          });
-          errorEmitter.emit('permission-error', permissionError);
-        }
-      };
-
-      checkAndCreateProfile();
+            // Whether it existed or we just created it, the profile is now ready.
+            setIsProfileReady(true);
+        })
+        .catch((getErr) => {
+            const permissionError = new FirestorePermissionError({
+                path: userDocRef.path,
+                operation: 'get',
+              });
+            errorEmitter.emit('permission-error', permissionError);
+            // Still set ready to true to prevent infinite loading on permission error
+            setIsProfileReady(true);
+        });
 
     } else if (!isUserLoading && !user) {
       // If there's no user and we are not loading, redirect
