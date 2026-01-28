@@ -1,92 +1,72 @@
-/**
- * Core Philosophy: This ruleset enforces a strict user-ownership model, often referred to as a "User Data Silo."
- * All user-generated data (profiles, chapter progress, revision reminders, quotes) is stored in subcollections
- * under that user's unique ID (`/users/{userId}`). This ensures that users can only ever access their own data.
- * The core security principle is the explicit check `request.auth.uid == userId` on every rule.
- * Helper functions have been intentionally removed to make each rule's logic direct and unambiguous.
- *
- * Data Structure:
- * - /users/{userId}: Private user profile document.
- * - /users/{userId}/userChapterProgress/{userChapterProgressId}: Private progress data.
- * - /users/{userId}/userChapterProgress/{...}/revisionReminders/{...}: Private reminders.
- * - /users/{userId}/quotes/{quoteId}: Private motivational quotes.
- * - /chapters/{chapterId}: Public, read-only syllabus data.
- * - /loginCodes/{loginCode}: Publicly readable mapping of login codes to user IDs.
- */
 rules_version = '2';
+
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    /**
-     * @description Manages user profile documents.
-     * @path /users/{userId}
-     * @principle Restricts all access to the document owner. Prevents user enumeration.
-     */
-    match /users/{userId} {
-      allow get: if request.auth.uid == userId;
-      allow list: if false; // CRITICAL: Prevents listing all users.
-      allow create: if request.auth.uid == userId && request.resource.data.id == userId;
-      allow update: if request.auth.uid == userId && request.resource.data.id == resource.data.id;
-      allow delete: if false; // User account deletion should be a server-side operation.
-    }
-
-    /**
-     * @description Tracks a specific user's progress on a syllabus chapter.
-     * @path /users/{userId}/userChapterProgress/{userChapterProgressId}
-     * @principle Enforces document ownership for all operations. Validates incoming data.
-     */
-    match /users/{userId}/userChapterProgress/{userChapterProgressId} {
-      allow get, list: if request.auth.uid == userId;
-      allow create: if request.auth.uid == userId && request.resource.data.userId == userId;
-      allow update: if request.auth.uid == userId && request.resource.data.userId == resource.data.userId;
-      allow delete: if request.auth.uid == userId && resource != null;
-    }
-    
-    /**
-     * @description Stores revision reminders for a chapter that a user is tracking.
-     * @path /users/{userId}/userChapterProgress/{userChapterProgressId}/revisionReminders/{revisionReminderId}
-     * @principle Inherits ownership from the parent path.
-     */
-    match /users/{userId}/userChapterProgress/{userChapterProgressId}/revisionReminders/{revisionReminderId} {
-      allow get, list: if request.auth.uid == userId;
-      allow create: if request.auth.uid == userId;
-      allow update: if request.auth.uid == userId && resource != null;
-      allow delete: if request.auth.uid == userId && resource != null;
-    }
-    
-    /**
-     * @description Stores motivational quotes saved by a user.
-     * @path /users/{userId}/quotes/{quoteId}
-     * @principle Enforces document ownership and immutability for updates.
-     */
-    match /users/{userId}/quotes/{quoteId} {
-      allow get, list: if request.auth.uid == userId;
-      allow create: if request.auth.uid == userId && request.resource.data.userId == userId;
-      allow update: if false; // Quotes are immutable.
-      allow delete: if request.auth.uid == userId && resource != null;
-    }
-
-    /**
-     * @description Stores the global, preloaded NEET syllabus.
-     * @path /chapters/{chapterId}
-     * @principle Segregates public read-only data from private user data.
-     */
+    // Global, read-only data
     match /chapters/{chapterId} {
       allow get, list: if true;
-      allow create, update, delete: if false; // Managed by admins, not clients.
+      allow write: if false; // This collection should be managed by admins, not clients.
     }
 
-    /**
-     * @description Stores unique login codes mapped to user IDs for an alternative login method.
-     * @path /loginCodes/{loginCode}
-     * @principle Enables a public lookup for auth, while securing creation/deletion to the owner.
-     */
+    // Publicly readable login codes for authentication
     match /loginCodes/{loginCode} {
-      allow get: if true;
-      allow list: if false;
-      allow create: if request.auth.uid == request.resource.data.userId;
-      allow update: if false; // Codes are immutable.
-      allow delete: if request.auth.uid == resource.data.userId && resource != null;
+      allow get: if true; // Publicly readable to look up user ID from code
+      allow list: if false; // Do not allow listing all codes
+      allow create: if request.auth.uid == request.resource.data.userId; // Only user can create their own code
+      allow update: if false; // Codes are immutable
+      allow delete: if request.auth.uid == resource.data.userId; // Only user can delete their own code
+    }
+
+    // User-specific data, siloed by user ID
+    match /users/{userId} {
+      // User profile document
+      allow get: if request.auth.uid == userId;
+      allow create: if request.auth.uid == userId && request.resource.data.id == userId;
+      allow update: if request.auth.uid == userId && request.resource.data.id == resource.data.id;
+      allow delete: if false; // User deletion should be a managed process, not direct from client
+      allow list: if false; // Disallow listing all users
+
+      // Subcollection: User's saved quotes
+      match /quotes/{quoteId} {
+        // A user can read and list their own quotes.
+        allow get, list: if request.auth.uid == userId;
+        
+        // A user can create a quote for themselves.
+        allow create: if request.auth.uid == userId && request.resource.data.userId == userId;
+        
+        // Quotes are immutable.
+        allow update: if false; 
+        
+        // A user can delete their own quote.
+        allow delete: if request.auth.uid == userId;
+      }
+
+      // Subcollection: User's progress on chapters
+      match /userChapterProgress/{userChapterProgressId} {
+        // A user can read and list their own progress.
+        allow get, list: if request.auth.uid == userId;
+        
+        // A user can create progress for themselves.
+        allow create: if request.auth.uid == userId && request.resource.data.userId == userId;
+        
+        // A user can update their own progress.
+        allow update: if request.auth.uid == userId && request.resource.data.userId == resource.data.userId;
+
+        // A user can delete their own progress.
+        allow delete: if request.auth.uid == userId;
+
+        // Sub-subcollection: Revision reminders for chapter progress
+        match /revisionReminders/{revisionReminderId} {
+          // A user can read and list their own reminders.
+          allow get, list: if request.auth.uid == userId;
+          
+          // A user can create, update, and delete their own reminders.
+          allow create: if request.auth.uid == userId;
+          allow update: if request.auth.uid == userId;
+          allow delete: if request.auth.uid == userId;
+        }
+      }
     }
   }
 }
