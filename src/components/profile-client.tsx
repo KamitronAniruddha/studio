@@ -1,7 +1,7 @@
 'use client';
 
-import { useState, useTransition } from 'react';
-import { useUser, useFirestore, useDoc, useMemoFirebase } from '@/firebase';
+import { useState, useTransition, useEffect } from 'react';
+import { useUser, useFirestore, useDoc, useMemoFirebase, setDocumentNonBlocking } from '@/firebase';
 import { doc, getDoc, runTransaction } from 'firebase/firestore';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -15,6 +15,9 @@ type UserProfile = {
     name: string;
     email: string;
     loginCode?: string;
+    classLevel: string;
+    targetYear: number;
+    dailyStudyGoal: string;
 };
 
 // Function to generate a random alphanumeric code
@@ -39,6 +42,26 @@ export function ProfileClient() {
     }, [firestore, user]);
 
     const { data: userProfile, isLoading: isLoadingProfile } = useDoc<UserProfile>(userDocRef);
+
+    // If profile doesn't exist for a logged-in user, create it.
+    useEffect(() => {
+        if (!isLoadingProfile && user && !userProfile && firestore && userDocRef) {
+            const newProfileData = {
+                id: user.uid,
+                name: user.displayName || user.email?.split('@')[0] || 'NEET Aspirant',
+                email: user.email,
+                classLevel: '12',
+                targetYear: new Date().getFullYear() + 1,
+                dailyStudyGoal: '2 hours',
+            };
+            setDocumentNonBlocking(userDocRef, newProfileData, { merge: false });
+            toast({
+                title: 'Profile Initialized',
+                description: "We've created your profile to get you started.",
+            });
+        }
+    }, [isLoadingProfile, user, userProfile, firestore, userDocRef, toast]);
+
 
     const handleGenerateCode = () => {
         if (!user || !firestore || !userDocRef) return;
@@ -71,6 +94,9 @@ export function ProfileClient() {
             try {
                 await runTransaction(firestore, async (transaction) => {
                     const userDoc = await transaction.get(userDocRef);
+                     if (!userDoc.exists()) {
+                        throw new Error("User profile does not exist yet. Please wait a moment and try again.");
+                    }
                     const existingCode = userDoc.data()?.loginCode;
 
                     // 1. Delete the old code document if it exists
@@ -91,12 +117,12 @@ export function ProfileClient() {
                     title: 'New Login Code Generated!',
                     description: 'You can now use this code for quick logins.',
                 });
-            } catch (error) {
+            } catch (error: any) {
                 console.error("Error in transaction for login code generation:", error);
                 toast({
                     variant: 'destructive',
                     title: 'Transaction Error',
-                    description: 'Could not update login code atomically. Please try again.',
+                    description: error.message || 'Could not update login code atomically. Please try again.',
                 });
             }
         });
@@ -117,22 +143,32 @@ export function ProfileClient() {
                     <CardDescription>Your personal information.</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
-                    {isLoadingProfile ? (
+                    {isLoadingProfile || !userProfile ? (
                         <>
                             <Skeleton className="h-6 w-1/4 mb-2" />
                             <Skeleton className="h-8 w-3/4" />
                             <Skeleton className="h-6 w-1/4 mt-4 mb-2" />
                             <Skeleton className="h-8 w-full" />
+                            <Skeleton className="h-6 w-1/4 mt-4 mb-2" />
+                            <Skeleton className="h-8 w-1/2" />
                         </>
                     ) : (
                         <>
                             <div>
                                 <Label className="text-sm font-medium">Name</Label>
-                                <p className="text-lg font-semibold">{userProfile?.name ?? 'Loading...'}</p>
+                                <p className="text-lg font-semibold">{userProfile.name}</p>
                             </div>
                             <div>
                                 <Label className="text-sm font-medium">Email</Label>
-                                <p className="text-lg font-semibold">{userProfile?.email ?? 'Loading...'}</p>
+                                <p className="text-lg font-semibold">{userProfile.email}</p>
+                            </div>
+                             <div>
+                                <Label className="text-sm font-medium">Class Level</Label>
+                                <p className="text-lg font-semibold">{userProfile.classLevel}</p>
+                            </div>
+                            <div>
+                                <Label className="text-sm font-medium">Target Year</Label>
+                                <p className="text-lg font-semibold">{userProfile.targetYear}</p>
                             </div>
                         </>
                     )}
@@ -169,7 +205,7 @@ export function ProfileClient() {
                     ) : (
                         <p className="text-center text-muted-foreground pt-4">You have not generated a login code yet.</p>
                     )}
-                    <Button onClick={handleGenerateCode} disabled={isGenerating || isLoadingProfile} className="w-full">
+                    <Button onClick={handleGenerateCode} disabled={isGenerating || isLoadingProfile || !userProfile} className="w-full">
                         {isGenerating ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : <RefreshCw className="mr-2 h-5 w-5" />}
                         {isGenerating ? 'Generating...' : (userProfile?.loginCode ? 'Generate New Code' : 'Generate Code')}
                     </Button>
