@@ -11,6 +11,7 @@ import {
   LogOut,
   User as UserIcon,
   Settings,
+  Lightbulb,
 } from 'lucide-react';
 import { getAuth, signOut } from 'firebase/auth';
 
@@ -56,6 +57,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
     { href: '/dashboard/chemistry', label: 'Chemistry', icon: FlaskConical },
     { href: '/dashboard/biology', label: 'Biology', icon: Dna },
     { href: '/dashboard/recommendations', label: 'AI Coach', icon: Sparkles },
+    { href: '/dashboard/motivation', label: 'Motivation', icon: Lightbulb },
   ];
 
   return (

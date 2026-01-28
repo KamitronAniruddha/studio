@@ -8,6 +8,7 @@
  * - /users/{userId}: Private user profile document. Only the owner can read/write.
  * - /users/{userId}/userChapterProgress/{userChapterProgressId}: Private progress data for a specific chapter. Only the owner has access.
  * - /users/{userId}/userChapterProgress/{userChapterProgressId}/revisionReminders/{revisionReminderId}: Private reminders. Only the owner has access.
+ * - /users/{userId}/quotes/{quoteId}: Private motivational quotes. Only the owner has access.
  * - /chapters/{chapterId}: Public, read-only data for the NEET syllabus.
  *
  * Key Security Decisions:
@@ -104,6 +105,21 @@ service cloud.firestore {
       allow list: if isOwner(userId);
       allow create: if isOwner(userId);
       allow update: if isExistingOwner(userId);
+      allow delete: if isExistingOwner(userId);
+    }
+    
+    /**
+     * @description Stores motivational quotes saved by a user.
+     * @path /users/{userId}/quotes/{quoteId}
+     * @allow (create, list, delete) An authenticated user can manage their own quotes.
+     * @deny (update) Quotes are immutable.
+     * @principle Enforces document ownership for all operations on a user's private quotes.
+     */
+    match /users/{userId}/quotes/{quoteId} {
+      allow get: if isOwner(userId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId) && request.resource.data.userId == userId;
+      allow update: if false; // Quotes are immutable
       allow delete: if isExistingOwner(userId);
     }
   }
