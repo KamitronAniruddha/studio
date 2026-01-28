@@ -2,6 +2,7 @@
 import { db } from "@/lib/db";
 import bcrypt from "bcrypt";
 import { NextResponse } from "next/server";
+import { signToken } from "@/lib/auth";
 
 export async function POST(req: Request) {
   try {
@@ -18,11 +19,13 @@ export async function POST(req: Request) {
 
     const hashed = await bcrypt.hash(password, 10);
 
-    await db.user.create({
+    const newUser = await db.user.create({
       data: { name, email, password: hashed },
     });
 
-    return NextResponse.json({ success: true });
+    const token = signToken(newUser.id);
+
+    return NextResponse.json({ success: true, token });
     
   } catch (error: any) {
     if (error instanceof SyntaxError) {

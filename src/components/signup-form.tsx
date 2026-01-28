@@ -51,16 +51,22 @@ export default function SignupForm() {
         body: JSON.stringify(values),
       });
 
+      const data = await res.json();
+
       if (!res.ok) {
-        const data = await res.json();
         throw new Error(data.error || 'Sign-up failed');
       }
 
-      toast({
-        title: 'Account Created!',
-        description: 'Please log in with your new credentials.',
-      });
-      router.push('/login');
+      if (data.token) {
+        localStorage.setItem('token', data.token);
+        toast({
+          title: 'Account Created!',
+          description: 'Redirecting to your dashboard...',
+        });
+        router.push('/dashboard');
+      } else {
+        throw new Error('Signup response did not include a token.');
+      }
 
     } catch (error: any) {
       toast({
