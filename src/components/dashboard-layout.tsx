@@ -37,16 +37,17 @@ import {
 } from '@/components/ui/sidebar';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 import { NeetProgressLogo } from './icons';
+import { useUser } from '@/contexts/user-context';
 
 const userAvatar = PlaceHolderImages.find((img) => img.id === 'user-avatar');
 
 export function DashboardLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
+  const { user, logout } = useUser();
 
   const handleLogout = () => {
-    localStorage.removeItem('token');
-    router.push('/login');
+    logout();
   };
 
   const menuItems = [
@@ -98,10 +99,10 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
               <button className="flex w-full items-center gap-3 rounded-md p-2 text-left text-sm transition-colors hover:bg-sidebar-accent">
                 <Avatar className="h-9 w-9">
                   {userAvatar && <AvatarImage src={userAvatar.imageUrl} alt="User Avatar" />}
-                  <AvatarFallback>{'U'}</AvatarFallback>
+                  <AvatarFallback>{user?.name?.charAt(0) ?? 'U'}</AvatarFallback>
                 </Avatar>
                 <div className="flex flex-col truncate">
-                  <span className="font-semibold">Student</span>
+                  <span className="font-semibold">{user?.name ?? 'Student'}</span>
                   <span className="text-xs text-muted-foreground">Welcome</span>
                 </div>
               </button>

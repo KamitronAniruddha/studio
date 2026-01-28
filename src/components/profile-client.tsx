@@ -1,71 +1,21 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { KeyRound, Edit } from 'lucide-react';
 import { Button } from './ui/button';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from './ui/skeleton';
-
-interface UserProfile {
-    id: string;
-    name: string;
-    email: string;
-}
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { useUser } from '@/contexts/user-context';
 
 export function ProfileClient() {
     const { toast } = useToast();
-    const [user, setUser] = useState<UserProfile | null>(null);
-    const [isLoading, setIsLoading] = useState(true);
-
-    useEffect(() => {
-        const fetchUser = async () => {
-            setIsLoading(true);
-            const token = localStorage.getItem('token');
-            if (!token) {
-                setIsLoading(false);
-                return;
-            }
-
-            try {
-                const res = await fetch('/api/user/me', {
-                    headers: {
-                        'Authorization': `Bearer ${token}`
-                    }
-                });
-
-                if (!res.ok) {
-                    let errorMessage = 'Failed to fetch user details';
-                    try {
-                        const data = await res.json();
-                        errorMessage = data.error || errorMessage;
-                    } catch (e) {
-                        errorMessage = `${res.status}: ${res.statusText}`;
-                    }
-                    throw new Error(errorMessage);
-                }
-
-                const userData = await res.json();
-                setUser(userData);
-            } catch (error: any) {
-                toast({
-                    variant: 'destructive',
-                    title: 'Error fetching profile',
-                    description: error.message,
-                });
-            } finally {
-                setIsLoading(false);
-            }
-        };
-
-        fetchUser();
-    }, [toast]);
+    const { user, isLoading } = useUser();
 
     const handleFeatureDisabled = () => {
         toast({
             variant: 'destructive',
             title: 'Feature Not Implemented',
-            description: 'Profile editing requires a backend which is not available.',
+            description: 'This feature is not yet available.',
         });
     };
     
