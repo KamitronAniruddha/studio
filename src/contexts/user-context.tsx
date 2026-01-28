@@ -39,13 +39,20 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
         });
 
         if (!res.ok) {
-          throw new Error('Failed to fetch user');
+          let errorMessage = 'Failed to fetch user';
+          try {
+            const errorData = await res.json();
+            errorMessage = errorData.error || errorMessage;
+          } catch (e) {
+            // Response was not JSON, stick with the default message.
+          }
+          throw new Error(errorMessage);
         }
 
         const userData = await res.json();
         setUser(userData);
-      } catch (error) {
-        console.error('Error fetching user:', error);
+      } catch (error: any) {
+        console.error('Error fetching user:', error.message);
         localStorage.removeItem('token');
         router.push('/login');
       } finally {
