@@ -35,8 +35,14 @@ export function ProfileClient() {
                 });
 
                 if (!res.ok) {
-                    const data = await res.json();
-                    throw new Error(data.error || 'Failed to fetch user details');
+                    let errorMessage = 'Failed to fetch user details';
+                    try {
+                        const data = await res.json();
+                        errorMessage = data.error || errorMessage;
+                    } catch (e) {
+                        errorMessage = `${res.status}: ${res.statusText}`;
+                    }
+                    throw new Error(errorMessage);
                 }
 
                 const userData = await res.json();
