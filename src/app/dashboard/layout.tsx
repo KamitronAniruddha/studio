@@ -1,15 +1,16 @@
 'use client';
 import { ProgressProvider } from '@/contexts/progress-context';
 import { DashboardLayout } from '@/components/dashboard-layout';
-import { useUser, useFirestore, setDocumentNonBlocking } from '@/firebase';
+import { useUser, useFirestore } from '@/firebase';
 import { useRouter } from 'next/navigation';
-import { useEffect } from 'react';
-import { doc, getDoc } from 'firebase/firestore';
+import { useEffect, useState } from 'react';
+import { doc, getDoc, setDoc } from 'firebase/firestore';
 
 export default function Layout({ children }: { children: React.ReactNode }) {
   const { user, isUserLoading } = useUser();
   const firestore = useFirestore();
   const router = useRouter();
+  const [isProfileReady, setIsProfileReady] = useState(false);
 
   useEffect(() => {
     if (!isUserLoading && !user) {
@@ -17,12 +18,15 @@ export default function Layout({ children }: { children: React.ReactNode }) {
     }
   }, [user, isUserLoading, router]);
 
-  // Ensure user profile document exists. This is the definitive fix.
-  // It runs for every authenticated user in the dashboard, guaranteeing
-  // the parent document exists before any subcollection queries are made.
+  // Ensure user profile document exists and wait until it's ready.
+  // This prevents race conditions where subcollection queries run before
+  // the parent document is created.
   useEffect(() => {
     if (user && firestore) {
       const userDocRef = doc(firestore, 'users', user.uid);
+      
+      setIsProfileReady(false);
+
       getDoc(userDocRef).then(docSnap => {
         if (!docSnap.exists()) {
           // Document doesn't exist, create it with default values.
@@ -34,13 +38,22 @@ export default function Layout({ children }: { children: React.ReactNode }) {
             targetYear: new Date().getFullYear() + 1,
             dailyStudyGoal: '2 hours',
           };
-          setDocumentNonBlocking(userDocRef, newUserProfile, { merge: false });
+          // Use standard setDoc and wait for it to complete
+          setDoc(userDocRef, newUserProfile, { merge: false }).then(() => {
+            setIsProfileReady(true);
+          });
+        } else {
+          // Document already exists, we can proceed.
+          setIsProfileReady(true);
         }
       });
+    } else if (!isUserLoading && !user) {
+      // If there's no user and we are not loading, redirect
+      router.push('/login');
     }
-  }, [user, firestore]);
+  }, [user, firestore, isUserLoading, router]);
 
-  if (isUserLoading || !user) {
+  if (isUserLoading || !user || !isProfileReady) {
     return (
       <div className="flex h-screen items-center justify-center">
         <div className="h-16 w-16 animate-spin rounded-full border-4 border-dashed border-primary"></div>
