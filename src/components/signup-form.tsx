@@ -59,12 +59,6 @@ export default function SignupForm() {
     initiateEmailSignUp(auth, values.email, values.password)
       .then((userCredential) => {
         const user = userCredential.user;
-        console.log('--- USER CREATED ---');
-        console.log('A new user was successfully created in Firebase Authentication.');
-        console.log('User UID:', user.uid);
-        console.log('User Email:', user.email);
-        console.log('--------------------');
-        
         toast({
           title: 'Creating account...',
           description: 'You will be redirected shortly.',

@@ -13,39 +13,45 @@ service cloud.firestore {
     match /loginCodes/{loginCode} {
       allow get: if true;
       allow list, update: if false;
-      // A user can create a login code for themselves
       allow create: if request.resource.data.userId == request.auth.uid;
-      // A user can only delete their own login code
       allow delete: if resource.data.userId == request.auth.uid;
     }
 
     // User-specific data. All user data is nested under this path.
     match /users/{userId} {
-      // A user can only read or update their own profile document.
-      allow read, update: if request.auth.uid == userId;
-      // A user can create their own profile document (e.g., on signup).
-      allow create: if request.auth.uid == userId;
+      // A user can only read, update or create their own profile document.
+      allow read, update, create: if request.auth.uid == userId;
       // Users should not be able to delete their entire profile.
       allow delete: if false;
 
-      // --- Explicit Subcollection Rules ---
-
       // Rule for user-saved quotes
       match /quotes/{quoteId} {
-        // Allow full read/write access only to the user who owns this data.
+        // Allow read/write access to individual documents by the owner.
         allow read, write: if request.auth.uid == userId;
+      }
+      match /quotes {
+        // Explicitly allow listing the collection by the owner.
+        allow list: if request.auth.uid == userId;
       }
 
       // Rule for user chapter progress
       match /userChapterProgress/{progressId} {
-        // Allow full read/write access only to the user who owns this data.
+        // Allow read/write access to individual documents by the owner.
         allow read, write: if request.auth.uid == userId;
+      }
+      match /userChapterProgress {
+        // Explicitly allow listing the collection by the owner.
+        allow list: if request.auth.uid == userId;
       }
 
       // Rule for user revision reminders
       match /revisionReminders/{reminderId} {
-        // Allow full read/write access only to the user who owns this data.
+        // Allow read/write access to individual documents by the owner.
         allow read, write: if request.auth.uid == userId;
+      }
+      match /revisionReminders {
+        // Explicitly allow listing the collection by the owner.
+        allow list: if request.auth.uid == userId;
       }
     }
   }
