@@ -6,6 +6,7 @@ import { doc, getDoc, runTransaction } from 'firebase/firestore';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2, KeyRound, Copy, RefreshCw } from 'lucide-react';
 import { Skeleton } from './ui/skeleton';
