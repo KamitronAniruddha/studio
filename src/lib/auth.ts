@@ -1,9 +1,10 @@
 import jwt from "jsonwebtoken";
+import { JWT_SECRET } from "@/lib/secrets";
 
 export function signToken(userId: string) {
   return jwt.sign(
       { userId },
-          process.env.JWT_SECRET!,
-              { expiresIn: "7d" }
-                );
-                }
+      JWT_SECRET,
+      { expiresIn: "7d" }
+  );
+}
