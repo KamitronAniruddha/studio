@@ -27,8 +27,9 @@ export default function Layout({ children }: { children: React.ReactNode }) {
       
       setIsProfileReady(false);
 
-      getDoc(userDocRef)
-        .then(docSnap => {
+      const checkAndCreateProfile = async () => {
+        try {
+          const docSnap = await getDoc(userDocRef);
           if (!docSnap.exists()) {
             // Document doesn't exist, create it with default values.
             const newUserProfile = {
@@ -39,31 +40,30 @@ export default function Layout({ children }: { children: React.ReactNode }) {
               targetYear: new Date().getFullYear() + 1,
               dailyStudyGoal: '2 hours',
             };
-            // Use standard setDoc and wait for it to complete
-            setDoc(userDocRef, newUserProfile, { merge: false })
-              .then(() => {
-                setIsProfileReady(true);
-              })
-              .catch(() => {
-                const permissionError = new FirestorePermissionError({
+            try {
+              await setDoc(userDocRef, newUserProfile, { merge: false });
+            } catch (setErr) {
+               const permissionError = new FirestorePermissionError({
                   path: userDocRef.path,
                   operation: 'create',
                   requestResourceData: newUserProfile,
                 });
                 errorEmitter.emit('permission-error', permissionError);
-              });
-          } else {
-            // Document already exists, we can proceed.
-            setIsProfileReady(true);
+            }
           }
-        })
-        .catch(() => {
+          // Whether it existed or we just created it, the profile is now ready.
+          setIsProfileReady(true);
+        } catch (getErr) {
           const permissionError = new FirestorePermissionError({
             path: userDocRef.path,
             operation: 'get',
           });
           errorEmitter.emit('permission-error', permissionError);
-        });
+        }
+      };
+
+      checkAndCreateProfile();
+
     } else if (!isUserLoading && !user) {
       // If there's no user and we are not loading, redirect
       router.push('/login');
