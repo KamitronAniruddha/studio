@@ -1,0 +1,244 @@
+{
+  "entities": {
+    "User": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "User",
+      "type": "object",
+      "description": "Represents a user of the NeetProgress application.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the user entity."
+        },
+        "name": {
+          "type": "string",
+          "description": "The user's full name."
+        },
+        "email": {
+          "type": "string",
+          "description": "The user's email address.",
+          "format": "email"
+        },
+        "classLevel": {
+          "type": "string",
+          "description": "The user's current class level (e.g., 11, 12, Dropper)."
+        },
+        "targetYear": {
+          "type": "number",
+          "description": "The year the user is targeting for the NEET exam."
+        },
+        "dailyStudyGoal": {
+          "type": "string",
+          "description": "The user's daily study goal."
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "email",
+        "classLevel",
+        "targetYear",
+        "dailyStudyGoal"
+      ]
+    },
+    "Chapter": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Chapter",
+      "type": "object",
+      "description": "Represents a chapter in the NEET syllabus.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the chapter entity."
+        },
+        "subject": {
+          "type": "string",
+          "description": "The subject of the chapter (e.g., Physics, Chemistry, Biology)."
+        },
+        "name": {
+          "type": "string",
+          "description": "The name of the chapter."
+        },
+        "weightage": {
+          "type": "string",
+          "description": "The weightage of the chapter (Low, Medium, High)."
+        }
+      },
+      "required": [
+        "id",
+        "subject",
+        "name",
+        "weightage"
+      ]
+    },
+    "UserChapterProgress": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "UserChapterProgress",
+      "type": "object",
+      "description": "Represents a user's progress on a specific chapter.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the user chapter progress entity."
+        },
+        "userId": {
+          "type": "string",
+          "description": "Reference to User. (Relationship: User 1:N UserChapterProgress)"
+        },
+        "chapterId": {
+          "type": "string",
+          "description": "Reference to Chapter. (Relationship: Chapter 1:N UserChapterProgress)"
+        },
+        "status": {
+          "type": "string",
+          "description": "The status of the chapter (Not Started, In Progress, Revised, Mastered)."
+        },
+        "confidence": {
+          "type": "number",
+          "description": "The user's confidence level for the chapter (0-100%)."
+        },
+        "lastRevisedDate": {
+          "type": "string",
+          "description": "The date the chapter was last revised.",
+          "format": "date-time"
+        },
+        "mcqPracticeCount": {
+          "type": "number",
+          "description": "The number of MCQ questions practiced for the chapter."
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "chapterId",
+        "status",
+        "confidence",
+        "lastRevisedDate",
+        "mcqPracticeCount"
+      ]
+    },
+    "RevisionReminder": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "RevisionReminder",
+      "type": "object",
+      "description": "Represents a revision reminder for a specific chapter.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the revision reminder entity."
+        },
+        "userChapterProgressId": {
+          "type": "string",
+          "description": "Reference to UserChapterProgress. (Relationship: UserChapterProgress 1:N RevisionReminder)"
+        },
+        "reminderDate": {
+          "type": "string",
+          "description": "The date and time the reminder should be sent.",
+          "format": "date-time"
+        },
+        "intervalDays": {
+          "type": "number",
+          "description": "The Spaced Repetition interval in days from the last time this was revised (1, 3, 7, 21)."
+        },
+        "sent": {
+          "type": "boolean",
+          "description": "Indicates whether the reminder has been sent."
+        }
+      },
+      "required": [
+        "id",
+        "userChapterProgressId",
+        "reminderDate",
+        "intervalDays",
+        "sent"
+      ]
+    }
+  },
+  "auth": {
+    "providers": [
+      "password",
+      "anonymous"
+    ]
+  },
+  "firestore": {
+    "structure": [
+      {
+        "path": "/users/{userId}",
+        "definition": {
+          "entityName": "User",
+          "schema": {
+            "$ref": "#/backend/entities/User"
+          },
+          "description": "Stores user profile information. Secured by matching {userId} with request.auth.uid.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier for the user."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/chapters/{chapterId}",
+        "definition": {
+          "entityName": "Chapter",
+          "schema": {
+            "$ref": "#/backend/entities/Chapter"
+          },
+          "description": "Stores the preloaded NEET syllabus chapters. Publicly readable.",
+          "params": [
+            {
+              "name": "chapterId",
+              "description": "The unique identifier for the chapter."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/users/{userId}/userChapterProgress/{userChapterProgressId}",
+        "definition": {
+          "entityName": "UserChapterProgress",
+          "schema": {
+            "$ref": "#/backend/entities/UserChapterProgress"
+          },
+          "description": "Stores the progress of each user on each chapter. Secured by path-based ownership.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier for the user."
+            },
+            {
+              "name": "userChapterProgressId",
+              "description": "The unique identifier for the user chapter progress."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/users/{userId}/userChapterProgress/{userChapterProgressId}/revisionReminders/{revisionReminderId}",
+        "definition": {
+          "entityName": "RevisionReminder",
+          "schema": {
+            "$ref": "#/backend/entities/RevisionReminder"
+          },
+          "description": "Stores revision reminders for each chapter, nested under user chapter progress. Secured by path-based ownership.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier for the user."
+            },
+            {
+              "name": "userChapterProgressId",
+              "description": "The unique identifier for the user chapter progress."
+            },
+            {
+              "name": "revisionReminderId",
+              "description": "The unique identifier for the revision reminder."
+            }
+          ]
+        }
+      }
+    ],
+    "reasoning": "The Firestore structure is designed to optimize for real-time updates, scalability, and secure access control, adhering to Authorization Independence (CRITICAL). The structure prioritizes path-based ownership and denormalization to avoid complex `get()` calls in security rules. \n\n*   `/users/{userId}`: Stores user profile information. This path enables straightforward security rules based on `request.auth.uid == userId`.\n*   `/chapters/{chapterId}`: Contains the preloaded NEET syllabus data. This is a global collection accessible for reading by all users.\n*   `/users/{userId}/userChapterProgress/{userChapterProgressId}`: This subcollection tracks each user's progress on individual chapters. The `userId` is embedded in the path, ensuring clear ownership. No denormalization is needed here as access control is directly tied to the path. The `chapterId` is included in the document. This enables secure list operations based on `request.auth.uid == userId`.\n*   `/users/{userId}/userChapterProgress/{userChapterProgressId}/revisionReminders/{revisionReminderId}`: Stores revision reminders associated with user chapter progress.  The `userId` is embedded in the parent path, guaranteeing that only the user can access their reminders. This supports QAPs due to path-based ownership and avoids the need for filtering.\n\nThis structure allows for simple and robust security rules, eliminating the need for complex `get()` calls and ensuring that list operations are secure. The design is scalable and easily debuggable due to its clear authorization model and separation of data with different access requirements."
+  }
+}

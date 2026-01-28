@@ -1,0 +1,110 @@
+/**
+ * Core Philosophy: This ruleset enforces a strict user-ownership model, often referred to as a "User Data Silo."
+ * All user-generated data (profiles, chapter progress, revision reminders) is stored in subcollections under that
+ * user's unique ID (`/users/{userId}`). This ensures that users can only ever access their own data. A separate
+ * top-level collection (`/chapters`) stores global, public data that is readable by everyone.
+ *
+ * Data Structure:
+ * - /users/{userId}: Private user profile document. Only the owner can read/write.
+ * - /users/{userId}/userChapterProgress/{userChapterProgressId}: Private progress data for a specific chapter. Only the owner has access.
+ * - /users/{userId}/userChapterProgress/{userChapterProgressId}/revisionReminders/{revisionReminderId}: Private reminders. Only the owner has access.
+ * - /chapters/{chapterId}: Public, read-only data for the NEET syllabus.
+ *
+ * Key Security Decisions:
+ * - Default Deny: All access is denied by default and only explicitly granted.
+ * - User Data Privacy: A user can NEVER read, list, or write another user's data. This is enforced by nesting data under `/users/{userId}`.
+ * - No User Listing: It is not possible for any client to query the top-level `/users` collection to get a list of all application users.
+ * - Public Data Segregation: Publicly readable data (`/chapters`) is stored in its own top-level collection, completely separate from private user data. This makes public list queries safe and performant.
+ * - Admin-Only Writes for Global Data: Client-side writes to the public `/chapters` collection are disabled. This data is assumed to be preloaded or managed by backend administrators.
+ */
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Helper functions to improve readability and maintainability.
+    
+    /**
+     * Checks if the user is authenticated.
+     */
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    /**
+     * Checks if the authenticated user's UID matches the provided userId.
+     * This is the primary function for enforcing document ownership.
+     */
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+    
+    /**
+     * A stricter version of isOwner used for update and delete operations.
+     * It ensures that a document exists before allowing a modification,
+     * preventing writes to non-existent paths.
+     */
+    function isExistingOwner(userId) {
+      return isOwner(userId) && resource != null;
+    }
+
+    /**
+     * @description Manages user profile documents.
+     * @path /users/{userId}
+     * @allow (create) An authenticated user can create their own profile document.
+     * @deny (list) A user cannot list all other users in the application.
+     * @principle Restricts access to a user's own data tree and prevents user enumeration.
+     */
+    match /users/{userId} {
+      allow get: if isOwner(userId);
+      allow list: if false; // CRITICAL: Prevents listing all users.
+      allow create: if isOwner(userId) && request.resource.data.id == userId;
+      allow update: if isExistingOwner(userId) && request.resource.data.id == resource.data.id;
+      allow delete: if false; // User account deletion should be handled by a Cloud Function.
+    }
+
+    /**
+     * @description Stores the global, preloaded NEET syllabus.
+     * @path /chapters/{chapterId}
+     * @allow (get, list) Any user, authenticated or not, can read the syllabus.
+     * @deny (create, update, delete) No user can modify the syllabus from the client.
+     * @principle Segregates public read-only data from private user data.
+     */
+    match /chapters/{chapterId} {
+      allow get: if true;
+      allow list: if true;
+      allow create: if false; // Managed by admins, not clients.
+      allow update: if false; // Managed by admins, not clients.
+      allow delete: if false; // Managed by admins, not clients.
+    }
+
+    /**
+     * @description Tracks a specific user's progress on a syllabus chapter.
+     * @path /users/{userId}/userChapterProgress/{userChapterProgressId}
+     * @allow (create) An authenticated user can create a progress document for themselves.
+     * @deny (get) A user cannot get the progress document of another user.
+     * @principle Enforces document ownership for all operations within a user's private data subcollection.
+     */
+    match /users/{userId}/userChapterProgress/{userChapterProgressId} {
+      allow get: if isOwner(userId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId) && request.resource.data.userId == userId;
+      allow update: if isExistingOwner(userId) && request.resource.data.userId == resource.data.userId;
+      allow delete: if isExistingOwner(userId);
+    }
+    
+    /**
+     * @description Stores revision reminders for a chapter that a user is tracking.
+     * @path /users/{userId}/userChapterProgress/{userChapterProgressId}/revisionReminders/{revisionReminderId}
+     * @allow (create, list) An authenticated user can create and list their own reminders.
+     * @deny (update) A user cannot update the reminders of another user.
+     * @principle Inherits ownership from the parent path, ensuring only the data owner can access nested information.
+     */
+    match /users/{userId}/userChapterProgress/{userChapterProgressId}/revisionReminders/{revisionReminderId} {
+      allow get: if isOwner(userId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId);
+      allow update: if isExistingOwner(userId);
+      allow delete: if isExistingOwner(userId);
+    }
+  }
+}
