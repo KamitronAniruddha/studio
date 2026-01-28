@@ -1,6 +1,15 @@
 // In-memory user store for demonstration purposes.
 // In a real application, you would replace this with a database connection.
-const users: any[] = [];
+
+// Use a global variable to preserve the user array across hot reloads in development.
+declare global {
+  var users: any[] | undefined;
+}
+
+const users = global.users ?? [];
+if (process.env.NODE_ENV !== "production") {
+  global.users = users;
+}
 
 export const db = {
   user: {

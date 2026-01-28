@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, useState, useCallback, useMemo } from 'react';
+import { createContext, useState, useCallback, useMemo, useEffect } from 'react';
 import { ALL_SUBJECTS } from '@/lib/neet-syllabus';
 import type { Subject } from '@/lib/types';
 
@@ -27,6 +27,8 @@ const getInitialState = (): ProgressState => {
   return initialState;
 };
 
+const PROGRESS_STORAGE_KEY = 'neet-progress-data';
+
 interface ProgressContextType {
   progress: ProgressState;
   updateProgress: (subject: Subject, chapter: string, values: Partial<ChapterProgress>) => void;
@@ -36,10 +38,35 @@ interface ProgressContextType {
 export const ProgressContext = createContext<ProgressContextType | undefined>(undefined);
 
 export function ProgressProvider({ children }: { children: React.ReactNode }) {
-  const [progress, setProgress] = useState<ProgressState>(getInitialState);
-  
-  // Since the data is now local, it's always "loaded".
-  const isLoaded = true; 
+  const [progress, setProgress] = useState<ProgressState>(getInitialState());
+  const [isLoaded, setIsLoaded] = useState(false);
+
+  // Load progress from localStorage on initial mount
+  useEffect(() => {
+    try {
+      const storedProgress = localStorage.getItem(PROGRESS_STORAGE_KEY);
+      if (storedProgress) {
+        setProgress(JSON.parse(storedProgress));
+      }
+    } catch (error) {
+      console.error("Failed to load progress from local storage", error);
+      // If loading fails, we'll just use the initial state
+    } finally {
+      setIsLoaded(true);
+    }
+  }, []);
+
+  // Save progress to localStorage whenever it changes
+  useEffect(() => {
+    // We only save to localStorage if the data has been loaded first
+    if (isLoaded) {
+      try {
+        localStorage.setItem(PROGRESS_STORAGE_KEY, JSON.stringify(progress));
+      } catch (error) {
+        console.error("Failed to save progress to local storage", error);
+      }
+    }
+  }, [progress, isLoaded]);
 
   const updateProgress = useCallback((subject: Subject, chapter: string, values: Partial<ChapterProgress>) => {
     setProgress(prev => {
