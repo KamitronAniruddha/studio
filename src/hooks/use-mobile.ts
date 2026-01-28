@@ -1,26 +1,29 @@
-"use client"
+'use client'
 
-import * as React from "react"
+import { useEffect, useState } from 'react'
 
-const MOBILE_WIDTH = 768
+export const useIsMobile = (query: string = '(max-width: 768px)') => {
+  const [isMobile, setIsMobile] = useState(false)
 
-export function useIsMobile() {
-  const [isMobile, setIsMobile] = React.useState(
-    () => typeof window !== "undefined" && window.innerWidth < MOBILE_WIDTH
-  )
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
 
-  React.useEffect(() => {
-    if (typeof window === "undefined") {
-      return
+    const mediaQuery = window.matchMedia(query)
+    // Set the initial state
+    setIsMobile(mediaQuery.matches)
+
+    const handler = (event: MediaQueryListEvent) => {
+      setIsMobile(event.matches)
     }
 
-    const handleResize = () => {
-      setIsMobile(window.innerWidth < MOBILE_WIDTH)
-    }
+    // Add event listener
+    mediaQuery.addEventListener('change', handler)
 
-    window.addEventListener("resize", handleResize)
-    return () => window.removeEventListener("resize", handleResize)
-  }, [])
+    // Cleanup on unmount
+    return () => {
+      mediaQuery.removeEventListener('change', handler)
+    }
+  }, [query])
 
   return isMobile
 }
