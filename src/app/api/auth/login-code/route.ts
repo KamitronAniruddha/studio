@@ -12,25 +12,34 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Login code is required." }, { status: 400 });
     }
 
-    const user = await db.user.findUnique({ where: { loginCode: code } });
-    if (!user) {
-      return NextResponse.json({ error: "Invalid login code." }, { status: 401 });
+    // 1. Try to find user by temporary code first
+    let user = await db.user.findUnique({ where: { loginCode: code } });
+
+    if (user) {
+      if (!user.loginCodeExpires || new Date(user.loginCodeExpires) < new Date()) {
+          return NextResponse.json({ error: "Login code has expired." }, { status: 401 });
+      }
+      
+      // Invalidate the temporary code after use
+      await db.user.update({ 
+          where: { id: user.id }, 
+          data: { loginCode: null, loginCodeExpires: null } 
+      });
+
+      const token = signToken(user.id);
+      return NextResponse.json({ success: true, token });
     }
-    
-    if (!user.loginCodeExpires || new Date(user.loginCodeExpires) < new Date()) {
-        return NextResponse.json({ error: "Login code has expired." }, { status: 401 });
+
+    // 2. If not found, try to find user by permanent code
+    user = await db.user.findUnique({ where: { permanentLoginCode: code } });
+
+    if (user) {
+        const token = signToken(user.id);
+        return NextResponse.json({ success: true, token });
     }
-    
-    // Invalidate the code after use
-    await db.user.update({ 
-        where: { id: user.id }, 
-        data: { loginCode: null, loginCodeExpires: null } 
-    });
 
-
-    const token = signToken(user.id);
-
-    return NextResponse.json({ success: true, token });
+    // 3. If no user is found by either code
+    return NextResponse.json({ error: "Invalid login code." }, { status: 401 });
 
   } catch (error: any) {
     if (error instanceof SyntaxError) {

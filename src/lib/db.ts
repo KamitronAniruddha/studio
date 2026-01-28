@@ -13,7 +13,7 @@ if (process.env.NODE_ENV !== "production") {
 
 export const db = {
   user: {
-    findUnique: async ({ where }: { where: { email?: string; id?: string; loginCode?: string } }) => {
+    findUnique: async ({ where }: { where: { email?: string; id?: string; loginCode?: string; permanentLoginCode?: string } }) => {
       let user = null;
       if (where.id) {
         user = users.find(u => u.id === where.id);
@@ -21,11 +21,13 @@ export const db = {
         user = users.find(u => u.email === where.email);
       } else if (where.loginCode) {
         user = users.find(u => u.loginCode === where.loginCode);
+      } else if (where.permanentLoginCode) {
+        user = users.find(u => u.permanentLoginCode === where.permanentLoginCode);
       }
       return user ? { ...user } : null;
     },
     create: async ({ data }: { data: any }) => {
-      const newUser = { ...data, id: String(users.length + 1) };
+      const newUser = { ...data, id: String(users.length + 1), permanentLoginCode: null };
       users.push(newUser);
       return { ...newUser };
     },
