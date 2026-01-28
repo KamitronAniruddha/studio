@@ -20,12 +20,9 @@ import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { NeetProgressLogo } from '@/components/icons';
-import { useAuth, useUser } from '@/firebase';
-import { initiateEmailSignIn } from '@/firebase/non-blocking-login';
 import { useToast } from '@/hooks/use-toast';
-import { useEffect, useState } from 'react';
-import { FirebaseError } from 'firebase/app';
-import { Loader2, KeyRound } from 'lucide-react';
+import { useState } from 'react';
+import { Loader2 } from 'lucide-react';
 
 const formSchema = z.object({
   email: z.string().email({ message: 'Please enter a valid email.' }),
@@ -34,8 +31,6 @@ const formSchema = z.object({
 
 export default function LoginForm() {
   const router = useRouter();
-  const auth = useAuth();
-  const { user } = useUser();
   const { toast } = useToast();
   const [isLoading, setIsLoading] = useState(false);
   const [loginCode, setLoginCode] = useState('');
@@ -49,35 +44,40 @@ export default function LoginForm() {
     },
   });
 
-  useEffect(() => {
-    if (user) {
-      router.push('/dashboard');
-    }
-  }, [user, router]);
-
-  function onSubmit(values: z.infer<typeof formSchema>) {
+  async function onSubmit(values: z.infer<typeof formSchema>) {
     setIsLoading(true);
-    initiateEmailSignIn(auth, values.email, values.password)
-      .then(() => {
-        toast({
-          title: 'Signing in...',
-          description: 'You will be redirected shortly.',
-        });
-      })
-      .catch((error: FirebaseError) => {
-        let description = 'An unexpected error occurred. Please try again.';
-        if (error.code === 'auth/invalid-credential') {
-          description = 'Invalid email or password. Please try again.';
-        }
-        toast({
-          variant: 'destructive',
-          title: 'Login Failed',
-          description,
-        });
-      })
-      .finally(() => {
-        setIsLoading(false);
+    try {
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(values),
       });
+
+      const data = await res.json();
+
+      if (!res.ok) {
+        throw new Error(data.error || 'Invalid login');
+      }
+
+      if (data.token) {
+        localStorage.setItem('token', data.token);
+        toast({
+          title: 'Login Successful!',
+          description: 'Redirecting to your dashboard...',
+        });
+        router.push('/dashboard');
+      } else {
+        throw new Error('Login response did not include a token.');
+      }
+    } catch (error: any) {
+      toast({
+        variant: 'destructive',
+        title: 'Login Failed',
+        description: error.message || 'An unexpected error occurred.',
+      });
+    } finally {
+      setIsLoading(false);
+    }
   }
 
   function onCodeSubmit(e: React.FormEvent) {
@@ -85,13 +85,11 @@ export default function LoginForm() {
     if (!loginCode.trim()) return;
 
     setIsCodeLoading(true);
-    // This is a placeholder for the custom authentication flow.
-    // A full implementation requires a backend function to create a custom token.
     setTimeout(() => {
       toast({
         variant: 'destructive',
         title: 'Feature Not Implemented',
-        description: 'Login with code requires a secure backend, which is not yet available.',
+        description: 'Login with code is not supported in this version.',
       });
       setIsCodeLoading(false);
     }, 1000);

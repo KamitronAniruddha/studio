@@ -1,8 +1,6 @@
 'use client';
 
 import { useState, useTransition } from 'react';
-import { useCollection, useFirestore, useUser, addDocumentNonBlocking, deleteDocumentNonBlocking, useMemoFirebase } from '@/firebase';
-import { collection, doc, serverTimestamp, query, orderBy } from 'firebase/firestore';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Textarea } from '@/components/ui/textarea';
@@ -19,24 +17,13 @@ interface Quote {
 }
 
 export function MotivationClient() {
-    const { user } = useUser();
-    const firestore = useFirestore();
     const { toast } = useToast();
 
     const [aiQuote, setAiQuote] = useState<string | null>(null);
     const [newQuote, setNewQuote] = useState('');
     const [isGenerating, startGenerating] = useTransition();
-    
-    const quotesQuery = useMemoFirebase(() => {
-        if (!user || !firestore) return null;
-        // Query the 'quotes' subcollection for the current user
-        return query(
-            collection(firestore, 'users', user.uid, 'quotes'),
-            orderBy('createdAt', 'desc')
-        );
-    }, [firestore, user]);
-
-    const { data: savedQuotes, isLoading: isLoadingQuotes } = useCollection<Quote>(quotesQuery);
+    const [savedQuotes, setSavedQuotes] = useState<Quote[]>([]);
+    const [isLoadingQuotes, setIsLoadingQuotes] = useState(false); // For simulating loading state if needed in future
 
     const handleGenerateQuote = () => {
         startGenerating(async () => {
@@ -50,19 +37,16 @@ export function MotivationClient() {
     };
     
     const handleSaveQuote = (text: string, isAi: boolean) => {
-        if (!user || !firestore) return;
         if (!text.trim()) return;
 
-        const quoteData = {
+        const quoteData: Quote = {
+            id: new Date().toISOString(), // Use timestamp for unique key
             text: text.trim(),
             isAiGenerated: isAi,
-            createdAt: serverTimestamp(),
-            // userId is no longer needed in the document itself
+            createdAt: new Date(),
         };
         
-        // Get a reference to the user's 'quotes' subcollection
-        const quotesColRef = collection(firestore, 'users', user.uid, 'quotes');
-        addDocumentNonBlocking(quotesColRef, quoteData);
+        setSavedQuotes(prev => [quoteData, ...prev]);
 
         toast({ title: 'Quote Saved!', description: 'It has been added to your collection.' });
         if (isAi) {
@@ -73,10 +57,7 @@ export function MotivationClient() {
     };
 
     const handleDeleteQuote = (quoteId: string) => {
-        if (!user || !firestore) return;
-        // Get a reference to the specific quote in the user's subcollection
-        const quoteDocRef = doc(firestore, 'users', user.uid, 'quotes', quoteId);
-        deleteDocumentNonBlocking(quoteDocRef);
+        setSavedQuotes(prev => prev.filter(q => q.id !== quoteId));
         toast({ title: 'Quote Deleted', variant: 'destructive' });
     };
 

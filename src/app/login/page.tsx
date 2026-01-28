@@ -15,3 +15,22 @@ const LoginForm = dynamic(() => import('@/components/login-form'), {
 export default function LoginPage() {
   return <LoginForm />;
 }
+
+async function handleLogin() {
+      const res = await fetch("/api/auth/login", {
+          method: "POST",
+              headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ email, password }),
+                    });
+
+                      const data = await res.json();
+
+                        if (!res.ok) {
+                            alert(data.error);
+                                return;
+                                  }
+
+                                    localStorage.setItem("token", data.token);
+                                      window.location.href = "/dashboard";
+                                      }
+}

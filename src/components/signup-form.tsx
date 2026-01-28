@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import * as z from 'zod';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import {
@@ -19,11 +19,8 @@ import {
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { NeetProgressLogo } from '@/components/icons';
-import { useAuth, useUser, useFirestore, initiateEmailSignUp, setDocumentNonBlocking } from '@/firebase';
 import { useToast } from '@/hooks/use-toast';
-import { FirebaseError } from 'firebase/app';
 import { Loader2 } from 'lucide-react';
-import { doc } from 'firebase/firestore';
 
 const formSchema = z.object({
   name: z.string().min(1, { message: 'Name is required.' }),
@@ -33,9 +30,6 @@ const formSchema = z.object({
 
 export default function SignupForm() {
   const router = useRouter();
-  const auth = useAuth();
-  const firestore = useFirestore();
-  const { user } = useUser();
   const { toast } = useToast();
   const [isLoading, setIsLoading] = useState(false);
 
@@ -48,50 +42,35 @@ export default function SignupForm() {
     },
   });
 
-  useEffect(() => {
-    if (user) {
-      router.push('/dashboard');
-    }
-  }, [user, router]);
-
-  function onSubmit(values: z.infer<typeof formSchema>) {
+  async function onSubmit(values: z.infer<typeof formSchema>) {
     setIsLoading(true);
-    initiateEmailSignUp(auth, values.email, values.password)
-      .then((userCredential) => {
-        const user = userCredential.user;
-        toast({
-          title: 'Creating account...',
-          description: 'You will be redirected shortly.',
-        });
-        // Create user document in Firestore after successful sign-up
-        if (user && firestore) {
-          const userDocRef = doc(firestore, 'users', user.uid);
-          const newUserProfile = {
-            id: user.uid,
-            name: values.name,
-            email: user.email,
-            classLevel: '12', // Default value
-            targetYear: new Date().getFullYear() + 1, // Default value
-            dailyStudyGoal: '2 hours', // Default value
-          };
-          setDocumentNonBlocking(userDocRef, newUserProfile, { merge: false });
-        }
-      })
-      .catch((error: FirebaseError) => {
-        let description = 'An unexpected error occurred. Please try again.';
-        if (error.code === 'auth/email-already-in-use') {
-          description =
-            'This email is already in use. Please log in or use a different email.';
-        }
-        toast({
-          variant: 'destructive',
-          title: 'Sign-up Failed',
-          description,
-        });
-      })
-      .finally(() => {
-        setIsLoading(false);
+    try {
+      const res = await fetch('/api/auth/signup', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(values),
       });
+
+      if (!res.ok) {
+        const data = await res.json();
+        throw new Error(data.error || 'Sign-up failed');
+      }
+
+      toast({
+        title: 'Account Created!',
+        description: 'Please log in with your new credentials.',
+      });
+      router.push('/login');
+
+    } catch (error: any) {
+      toast({
+        variant: 'destructive',
+        title: 'Sign-up Failed',
+        description: error.message || 'An unexpected error occurred.',
+      });
+    } finally {
+      setIsLoading(false);
+    }
   }
 
   return (

@@ -1,12 +1,12 @@
 'use client';
 
 import { useContext } from 'react';
-import { ProgressContext, type ProgressContextType } from '@/contexts/progress-context';
+import { ProgressContext } from '@/contexts/progress-context';
 
-export function useProgress(): ProgressContextType {
+export const useProgress = () => {
   const context = useContext(ProgressContext);
   if (context === undefined) {
     throw new Error('useProgress must be used within a ProgressProvider');
   }
   return context;
-}
+};
