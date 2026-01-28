@@ -10,14 +10,20 @@ interface SubjectPageProps {
 }
 
 const isValidSubject = (subject: string): subject is Subject => {
-  return subject === 'physics' || subject === 'chemistry' || subject === 'biology';
+  return (
+    subject === 'physics' ||
+    subject === 'physical-chemistry' ||
+    subject === 'organic-chemistry' ||
+    subject === 'inorganic-chemistry' ||
+    subject === 'biology'
+  );
 };
 
 export async function generateStaticParams() {
-    return Object.keys(ALL_SUBJECTS).map((subject) => ({
-      subject: subject,
-    }))
-  }
+  return Object.keys(ALL_SUBJECTS).map((subject) => ({
+    subject: subject,
+  }));
+}
 
 export default function SubjectPage({ params }: SubjectPageProps) {
   const { subject } = params;
@@ -26,7 +32,10 @@ export default function SubjectPage({ params }: SubjectPageProps) {
     notFound();
   }
 
-  const subjectTitle = subject.charAt(0).toUpperCase() + subject.slice(1);
+  const subjectTitle = subject
+    .split('-')
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(' ');
 
   return (
     <div className="flex flex-col gap-6">

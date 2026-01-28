@@ -29,30 +29,23 @@ export const PHYSICS_CHAPTERS = [
   "Semiconductor Electronics",
 ];
 
-export const CHEMISTRY_CHAPTERS = [
+export const PHYSICAL_CHEMISTRY_CHAPTERS = [
   "Some Basic Concepts of Chemistry",
   "Structure of Atom",
-  "Classification of Elements and Periodicity in Properties",
-  "Chemical Bonding and Molecular Structure",
   "States of Matter",
   "Thermodynamics",
   "Equilibrium",
   "Redox Reactions",
-  "Hydrogen",
-  "s-Block Elements",
-  "p-Block Elements (Group 13 & 14)",
-  "Organic Chemistry: Some Basic Principles and Techniques",
-  "Hydrocarbons",
-  "Environmental Chemistry",
-  "The Solid State",
-  "Solutions",
   "Electrochemistry",
   "Chemical Kinetics",
   "Surface Chemistry",
-  "General Principles and Processes of Isolation of Elements",
-  "p-Block Elements (Group 15, 16, 17, 18)",
-  "d- and f-Block Elements",
-  "Coordination Compounds",
+  "The Solid State",
+  "Solutions",
+];
+
+export const ORGANIC_CHEMISTRY_CHAPTERS = [
+  "Organic Chemistry: Some Basic Principles and Techniques",
+  "Hydrocarbons",
   "Haloalkanes and Haloarenes",
   "Alcohols, Phenols and Ethers",
   "Aldehydes, Ketones and Carboxylic Acids",
@@ -60,6 +53,19 @@ export const CHEMISTRY_CHAPTERS = [
   "Biomolecules",
   "Polymers",
   "Chemistry in Everyday Life",
+];
+
+export const INORGANIC_CHEMISTRY_CHAPTERS = [
+  "Classification of Elements and Periodicity in Properties",
+  "Chemical Bonding and Molecular Structure",
+  "Hydrogen",
+  "s-Block Elements",
+  "p-Block Elements (Group 13 & 14)",
+  "p-Block Elements (Group 15, 16, 17, 18)",
+  "d- and f-Block Elements",
+  "Coordination Compounds",
+  "General Principles and Processes of Isolation of Elements",
+  "Environmental Chemistry",
 ];
 
 export const BIOLOGY_CHAPTERS = [
@@ -105,6 +111,8 @@ export const BIOLOGY_CHAPTERS = [
 
 export const ALL_SUBJECTS: Record<string, string[]> = {
   physics: PHYSICS_CHAPTERS,
-  chemistry: CHEMISTRY_CHAPTERS,
+  "physical-chemistry": PHYSICAL_CHEMISTRY_CHAPTERS,
+  "organic-chemistry": ORGANIC_CHEMISTRY_CHAPTERS,
+  "inorganic-chemistry": INORGANIC_CHEMISTRY_CHAPTERS,
   biology: BIOLOGY_CHAPTERS,
 };

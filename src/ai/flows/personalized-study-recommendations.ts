@@ -13,10 +13,14 @@ import {z} from 'genkit';
 
 const PersonalizedStudyRecommendationsInputSchema = z.object({
   physicsCompletion: z.record(z.string(), z.boolean()).describe('A map of physics chapter names to completion status (true if completed, false otherwise).'),
-  chemistryCompletion: z.record(z.string(), z.boolean()).describe('A map of chemistry chapter names to completion status (true if completed, false otherwise).'),
+  physicalChemistryCompletion: z.record(z.string(), z.boolean()).describe('A map of physical chemistry chapter names to completion status (true if completed, false otherwise).'),
+  organicChemistryCompletion: z.record(z.string(), z.boolean()).describe('A map of organic chemistry chapter names to completion status (true if completed, false otherwise).'),
+  inorganicChemistryCompletion: z.record(z.string(), z.boolean()).describe('A map of inorganic chemistry chapter names to completion status (true if completed, false otherwise).'),
   biologyCompletion: z.record(z.string(), z.boolean()).describe('A map of biology chapter names to completion status (true if completed, false otherwise).'),
   physicsQuestionsAttempted: z.record(z.string(), z.number()).describe('A map of physics chapter names to the number of questions attempted.'),
-  chemistryQuestionsAttempted: z.record(z.string(), z.number()).describe('A map of chemistry chapter names to the number of questions attempted.'),
+  physicalChemistryQuestionsAttempted: z.record(z.string(), z.number()).describe('A map of physical chemistry chapter names to the number of questions attempted.'),
+  organicChemistryQuestionsAttempted: z.record(z.string(), z.number()).describe('A map of organic chemistry chapter names to the number of questions attempted.'),
+  inorganicChemistryQuestionsAttempted: z.record(z.string(), z.number()).describe('A map of inorganic chemistry chapter names to the number of questions attempted.'),
   biologyQuestionsAttempted: z.record(z.string(), z.number()).describe('A map of biology chapter names to the number of questions attempted.'),
 });
 
@@ -43,10 +47,15 @@ const prompt = ai.definePrompt({
   Here is the student's data:
 
   Physics Syllabus Completion: {{JSON.stringify physicsCompletion}}
-  Chemistry Syllabus Completion: {{JSON.stringify chemistryCompletion}}
+  Physical Chemistry Syllabus Completion: {{JSON.stringify physicalChemistryCompletion}}
+  Organic Chemistry Syllabus Completion: {{JSON.stringify organicChemistryCompletion}}
+  Inorganic Chemistry Syllabus Completion: {{JSON.stringify inorganicChemistryCompletion}}
   Biology Syllabus Completion: {{JSON.stringify biologyCompletion}}
+
   Physics Questions Attempted: {{JSON.stringify physicsQuestionsAttempted}}
-  Chemistry Questions Attempted: {{JSON.stringify chemistryQuestionsAttempted}}
+  Physical Chemistry Questions Attempted: {{JSON.stringify physicalChemistryQuestionsAttempted}}
+  Organic Chemistry Questions Attempted: {{JSON.stringify organicChemistryQuestionsAttempted}}
+  Inorganic Chemistry Questions Attempted: {{JSON.stringify inorganicChemistryQuestionsAttempted}}
   Biology Questions Attempted: {{JSON.stringify biologyQuestionsAttempted}}
 
   Based on this data, provide specific and actionable study recommendations to help the student focus on their weak areas and improve their NEET exam preparation.

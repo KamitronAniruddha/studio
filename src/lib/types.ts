@@ -1,1 +1,6 @@
-export type Subject = "physics" | "chemistry" | "biology";
+export type Subject =
+  | 'physics'
+  | 'physical-chemistry'
+  | 'organic-chemistry'
+  | 'inorganic-chemistry'
+  | 'biology';

@@ -11,8 +11,14 @@ export async function generateRecommendationsAction(
       physicsCompletion: Object.fromEntries(
         Object.entries(progress.physics).map(([chapter, data]) => [chapter, data.completed])
       ),
-      chemistryCompletion: Object.fromEntries(
-        Object.entries(progress.chemistry).map(([chapter, data]) => [chapter, data.completed])
+      physicalChemistryCompletion: Object.fromEntries(
+        Object.entries(progress['physical-chemistry']).map(([chapter, data]) => [chapter, data.completed])
+      ),
+      organicChemistryCompletion: Object.fromEntries(
+        Object.entries(progress['organic-chemistry']).map(([chapter, data]) => [chapter, data.completed])
+      ),
+      inorganicChemistryCompletion: Object.fromEntries(
+        Object.entries(progress['inorganic-chemistry']).map(([chapter, data]) => [chapter, data.completed])
       ),
       biologyCompletion: Object.fromEntries(
         Object.entries(progress.biology).map(([chapter, data]) => [chapter, data.completed])
@@ -20,8 +26,14 @@ export async function generateRecommendationsAction(
       physicsQuestionsAttempted: Object.fromEntries(
         Object.entries(progress.physics).map(([chapter, data]) => [chapter, data.questions])
       ),
-      chemistryQuestionsAttempted: Object.fromEntries(
-        Object.entries(progress.chemistry).map(([chapter, data]) => [chapter, data.questions])
+      physicalChemistryQuestionsAttempted: Object.fromEntries(
+        Object.entries(progress['physical-chemistry']).map(([chapter, data]) => [chapter, data.questions])
+      ),
+      organicChemistryQuestionsAttempted: Object.fromEntries(
+        Object.entries(progress['organic-chemistry']).map(([chapter, data]) => [chapter, data.questions])
+      ),
+      inorganicChemistryQuestionsAttempted: Object.fromEntries(
+        Object.entries(progress['inorganic-chemistry']).map(([chapter, data]) => [chapter, data.questions])
       ),
       biologyQuestionsAttempted: Object.fromEntries(
         Object.entries(progress.biology).map(([chapter, data]) => [chapter, data.questions])

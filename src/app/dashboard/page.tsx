@@ -7,9 +7,11 @@ export default function DashboardPage() {
         <h1 className="text-4xl font-bold tracking-tight">Welcome, Student!</h1>
         <p className="text-muted-foreground mt-2">Here&apos;s a snapshot of your NEET preparation.</p>
       </div>
-      <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+      <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
         <SubjectProgressCard subject="physics" />
-        <SubjectProgressCard subject="chemistry" />
+        <SubjectProgressCard subject="physical-chemistry" />
+        <SubjectProgressCard subject="organic-chemistry" />
+        <SubjectProgressCard subject="inorganic-chemistry" />
         <SubjectProgressCard subject="biology" />
       </div>
       <div className="mt-4">

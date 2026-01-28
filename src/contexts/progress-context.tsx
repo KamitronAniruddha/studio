@@ -16,7 +16,9 @@ export type UserChapterProgress = WithId<ChapterProgress>;
 
 export interface ProgressState {
   physics: Record<string, ChapterProgress>;
-  chemistry: Record<string, ChapterProgress>;
+  'physical-chemistry': Record<string, ChapterProgress>;
+  'organic-chemistry': Record<string, ChapterProgress>;
+  'inorganic-chemistry': Record<string, ChapterProgress>;
   biology: Record<string, ChapterProgress>;
 }
 

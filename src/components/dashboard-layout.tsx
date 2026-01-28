@@ -11,6 +11,8 @@ import {
   LogOut,
   User as UserIcon,
   Settings,
+  Atom,
+  Hexagon,
 } from 'lucide-react';
 import { getAuth, signOut } from 'firebase/auth';
 
@@ -53,7 +55,9 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
   const menuItems = [
     { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
     { href: '/dashboard/physics', label: 'Physics', icon: BookOpen },
-    { href: '/dashboard/chemistry', label: 'Chemistry', icon: FlaskConical },
+    { href: '/dashboard/physical-chemistry', label: 'Physical Chemistry', icon: FlaskConical },
+    { href: '/dashboard/organic-chemistry', label: 'Organic Chemistry', icon: Hexagon },
+    { href: '/dashboard/inorganic-chemistry', label: 'Inorganic Chemistry', icon: Atom },
     { href: '/dashboard/biology', label: 'Biology', icon: Dna },
     { href: '/dashboard/recommendations', label: 'AI Coach', icon: Sparkles },
   ];

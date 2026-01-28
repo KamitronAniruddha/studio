@@ -5,12 +5,14 @@ import { useProgress } from '@/hooks/use-progress';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
 import type { Subject } from '@/lib/types';
-import { BookOpen, Dna, FlaskConical } from 'lucide-react';
+import { BookOpen, Dna, FlaskConical, Atom, Hexagon } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 
 const subjectDetails: Record<Subject, { name: string; icon: React.ElementType; color: string }> = {
   physics: { name: 'Physics', icon: BookOpen, color: 'text-chart-1' },
-  chemistry: { name: 'Chemistry', icon: FlaskConical, color: 'text-chart-2' },
+  'physical-chemistry': { name: 'Physical', icon: FlaskConical, color: 'text-chart-2' },
+  'organic-chemistry': { name: 'Organic', icon: Hexagon, color: 'text-chart-4' },
+  'inorganic-chemistry': { name: 'Inorganic', icon: Atom, color: 'text-chart-5' },
   biology: { name: 'Biology', icon: Dna, color: 'text-chart-3' },
 };
 
