@@ -13,9 +13,9 @@ service cloud.firestore {
     match /loginCodes/{loginCode} {
       allow get: if true;
       allow list: if false;
-      allow create: if request.auth.uid == request.resource.data.userId;
+      allow create: if 'userId' in request.resource.data && request.auth.uid == request.resource.data.userId;
       allow update: if false;
-      allow delete: if request.auth.uid == resource.data.userId;
+      allow delete: if 'userId' in resource.data && request.auth.uid == resource.data.userId;
     }
 
     // User-specific profile data
@@ -27,9 +27,9 @@ service cloud.firestore {
     // Root collection for user quotes
     match /quotes/{quoteId} {
       // Allow reading/deleting a document if the user is the owner.
-      allow get, delete: if request.auth.uid == resource.data.userId;
+      allow get, delete: if 'userId' in resource.data && request.auth.uid == resource.data.userId;
       // Allow creating a document if the user is the owner.
-      allow create: if request.auth.uid == request.resource.data.userId;
+      allow create: if 'userId' in request.resource.data && request.auth.uid == request.resource.data.userId;
       // Allow any authenticated user to attempt a query.
       // Security is enforced by the 'get' rule on the results.
       allow list: if request.auth != null;
@@ -40,9 +40,9 @@ service cloud.firestore {
     // Root collection for user chapter progress
     match /userChapterProgress/{progressId} {
         // Allow get and update access if the user is the owner.
-        allow get, update: if request.auth.uid == resource.data.userId;
+        allow get, update: if 'userId' in resource.data && request.auth.uid == resource.data.userId;
         // Allow creating a document if the user is the owner.
-        allow create: if request.auth.uid == request.resource.data.userId;
+        allow create: if 'userId' in request.resource.data && request.auth.uid == request.resource.data.userId;
         // Allow any authenticated user to attempt a query.
         // Security is enforced by the 'get' rule on the results.
         allow list: if request.auth != null;
@@ -53,9 +53,9 @@ service cloud.firestore {
     // Root collection for revision reminders
     match /revisionReminders/{reminderId} {
         // Allow document access if the user is the owner.
-        allow get, update, delete: if request.auth.uid == resource.data.userId;
+        allow get, update, delete: if 'userId' in resource.data && request.auth.uid == resource.data.userId;
         // Allow creating a document if the user is the owner.
-        allow create: if request.auth.uid == request.resource.data.userId;
+        allow create: if 'userId' in request.resource.data && request.auth.uid == request.resource.data.userId;
         // Allow any authenticated user to attempt a query.
         // Security is enforced by the 'get' rule on the results.
         allow list: if request.auth != null;
