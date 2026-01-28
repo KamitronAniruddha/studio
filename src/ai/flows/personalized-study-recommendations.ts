@@ -24,13 +24,13 @@ const PersonalizedStudyRecommendationsInputSchema = z.object({
   biologyQuestionsAttempted: z.record(z.string(), z.number()).describe('A map of biology chapter names to the number of questions attempted.'),
 });
 
-export type PersonalizedStudyRecommendationsInput = z.infer<typeof PersonalizedStudyRecommendationsInputSchema>;
+type PersonalizedStudyRecommendationsInput = z.infer<typeof PersonalizedStudyRecommendationsInputSchema>;
 
 const PersonalizedStudyRecommendationsOutputSchema = z.object({
   recommendations: z.string().describe('Personalized study recommendations based on the user provided data.'),
 });
 
-export type PersonalizedStudyRecommendationsOutput = z.infer<typeof PersonalizedStudyRecommendationsOutputSchema>;
+type PersonalizedStudyRecommendationsOutput = z.infer<typeof PersonalizedStudyRecommendationsOutputSchema>;
 
 export async function getPersonalizedStudyRecommendations(
   input: PersonalizedStudyRecommendationsInput
