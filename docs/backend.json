@@ -82,6 +82,14 @@
           "type": "string",
           "description": "The ID of the user who this progress belongs to."
         },
+        "subject": {
+          "type": "string",
+          "description": "The subject of the chapter."
+        },
+        "chapter": {
+          "type": "string",
+          "description": "The name of the chapter."
+        },
         "completed": {
           "type": "boolean",
           "description": "Indicates if the chapter is marked as completed.",
@@ -100,6 +108,8 @@
       },
       "required": [
         "userId",
+        "subject",
+        "chapter",
         "completed",
         "questions",
         "confidence"
@@ -119,6 +129,10 @@
           "type": "string",
           "description": "Reference to UserChapterProgress. (Relationship: UserChapterProgress 1:N RevisionReminder)"
         },
+        "userId": {
+          "type": "string",
+          "description": "The ID of the user this reminder belongs to."
+        },
         "reminderDate": {
           "type": "string",
           "description": "The date and time the reminder should be sent.",
@@ -136,6 +150,7 @@
       "required": [
         "id",
         "userChapterProgressId",
+        "userId",
         "reminderDate",
         "intervalDays",
         "sent"
@@ -226,18 +241,14 @@
         }
       },
       {
-        "path": "/users/{userId}/userChapterProgress/{userChapterProgressId}",
+        "path": "/userChapterProgress/{userChapterProgressId}",
         "definition": {
           "entityName": "UserChapterProgress",
           "schema": {
             "$ref": "#/backend/entities/UserChapterProgress"
           },
-          "description": "Stores the progress of each user on each chapter. Secured by path-based ownership.",
+          "description": "Stores user progress on chapters. Secured by a userId field in each document.",
           "params": [
-            {
-              "name": "userId",
-              "description": "The unique identifier for the user."
-            },
             {
               "name": "userChapterProgressId",
               "description": "The unique identifier for the user chapter progress."
@@ -246,22 +257,14 @@
         }
       },
       {
-        "path": "/users/{userId}/userChapterProgress/{userChapterProgressId}/revisionReminders/{revisionReminderId}",
+        "path": "/revisionReminders/{revisionReminderId}",
         "definition": {
           "entityName": "RevisionReminder",
           "schema": {
             "$ref": "#/backend/entities/RevisionReminder"
           },
-          "description": "Stores revision reminders for each chapter, nested under user chapter progress. Secured by path-based ownership.",
+          "description": "Stores revision reminders. Secured by a userId field in each document.",
           "params": [
-            {
-              "name": "userId",
-              "description": "The unique identifier for the user."
-            },
-            {
-              "name": "userChapterProgressId",
-              "description": "The unique identifier for the user chapter progress."
-            },
             {
               "name": "revisionReminderId",
               "description": "The unique identifier for the revision reminder."
@@ -270,18 +273,14 @@
         }
       },
       {
-        "path": "/users/{userId}/quotes/{quoteId}",
+        "path": "/quotes/{quoteId}",
         "definition": {
           "entityName": "Quote",
           "schema": {
             "$ref": "#/backend/entities/Quote"
           },
-          "description": "Stores motivational quotes saved by the user. Secured by path-based ownership.",
+          "description": "Stores user quotes. Secured by a userId field in each document.",
           "params": [
-            {
-              "name": "userId",
-              "description": "The unique identifier for the user."
-            },
             {
               "name": "quoteId",
               "description": "The unique identifier for the quote."
@@ -306,6 +305,6 @@
         }
       }
     ],
-    "reasoning": "The Firestore structure is designed to optimize for real-time updates, scalability, and secure access control, adhering to Authorization Independence (CRITICAL). The structure prioritizes path-based ownership and denormalization to avoid complex `get()` calls in security rules. \n\n*   `/users/{userId}`: Stores user profile information. This path enables straightforward security rules based on `request.auth.uid == userId`.\n*   `/chapters/{chapterId}`: Contains the preloaded NEET syllabus data. This is a global collection accessible for reading by all users.\n*   `/users/{userId}/userChapterProgress/{userChapterProgressId}`: This subcollection tracks each user's progress on individual chapters. The `userId` is embedded in the path, ensuring clear ownership. No denormalization is needed here as access control is directly tied to the path. The `chapterId` is included in the document. This enables secure list operations based on `request.auth.uid == userId`.\n*   `/users/{userId}/userChapterProgress/{userChapterProgressId}/revisionReminders/{revisionReminderId}`: Stores revision reminders associated with user chapter progress.  The `userId` is embedded in the parent path, guaranteeing that only the user can access their reminders. This supports QAPs due to path-based ownership and avoids the need for filtering.\n*   `/users/{userId}/quotes/{quoteId}`: Stores motivational quotes for each user. Nesting under the user's document ensures that only the authenticated user can access their own quotes, enforcing strict data privacy.\n*   `/loginCodes/{loginCode}`: Stores unique login codes to enable a custom authentication flow. The collection is publicly readable to allow code lookup during login, but writes are restricted to the user who owns the code, ensuring security. Using the code itself as the document ID guarantees uniqueness.\n\nThis structure allows for simple and robust security rules, eliminating the need for complex `get()` calls and ensuring that list operations are secure. The design is scalable and easily debuggable due to its clear authorization model and separation of data with different access requirements."
+    "reasoning": "The Firestore structure has been flattened to improve security rule clarity and performance. Instead of nesting user data in subcollections, related items (like quotes, progress) are placed in root-level collections. Each document in these collections contains a `userId` field. This allows for simple, efficient, and secure queries using rules that check `request.query.userId == request.auth.uid`. This model avoids complex nested rule evaluation and is a standard best practice for multi-tenant applications."
   }
 }

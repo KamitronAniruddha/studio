@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from 'react';
 import { useCollection, useFirestore, useUser, addDocumentNonBlocking, deleteDocumentNonBlocking, useMemoFirebase } from '@/firebase';
-import { collection, doc, serverTimestamp, query, orderBy } from 'firebase/firestore';
+import { collection, doc, serverTimestamp, query, orderBy, where } from 'firebase/firestore';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Textarea } from '@/components/ui/textarea';
@@ -12,6 +12,7 @@ import { generateQuoteAction } from '@/app/dashboard/motivation/actions';
 import { Skeleton } from './ui/skeleton';
 
 interface Quote {
+    id: string;
     text: string;
     isAiGenerated: boolean;
     createdAt: any;
@@ -29,7 +30,11 @@ export function MotivationClient() {
     
     const quotesQuery = useMemoFirebase(() => {
         if (!user || !firestore) return null;
-        return query(collection(firestore, 'users', user.uid, 'quotes'), orderBy('createdAt', 'desc'));
+        return query(
+            collection(firestore, 'quotes'), 
+            where('userId', '==', user.uid), 
+            orderBy('createdAt', 'desc')
+        );
     }, [firestore, user]);
 
     const { data: savedQuotes, isLoading: isLoadingQuotes } = useCollection<Quote>(quotesQuery);
@@ -56,7 +61,7 @@ export function MotivationClient() {
             userId: user.uid,
         };
         
-        const quotesColRef = collection(firestore, 'users', user.uid, 'quotes');
+        const quotesColRef = collection(firestore, 'quotes');
         addDocumentNonBlocking(quotesColRef, quoteData);
 
         toast({ title: 'Quote Saved!', description: 'It has been added to your collection.' });
@@ -69,7 +74,7 @@ export function MotivationClient() {
 
     const handleDeleteQuote = (quoteId: string) => {
         if (!user || !firestore) return;
-        const quoteDocRef = doc(firestore, 'users', user.uid, 'quotes', quoteId);
+        const quoteDocRef = doc(firestore, 'quotes', quoteId);
         deleteDocumentNonBlocking(quoteDocRef);
         toast({ title: 'Quote Deleted', variant: 'destructive' });
     };

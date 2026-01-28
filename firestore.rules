@@ -6,67 +6,51 @@ service cloud.firestore {
     // Global, read-only data
     match /chapters/{chapterId} {
       allow get, list: if true;
-      allow write: if false; // This collection should be managed by admins, not clients.
+      allow write: if false; 
     }
 
     // Publicly readable login codes for authentication
     match /loginCodes/{loginCode} {
-      allow get: if true; // Publicly readable to look up user ID from code
-      allow list: if false; // Do not allow listing all codes
-      allow create: if request.auth.uid == request.resource.data.userId; // Only user can create their own code
-      allow update: if false; // Codes are immutable
-      allow delete: if request.auth.uid == resource.data.userId; // Only user can delete their own code
+      allow get: if true;
+      allow list: if false;
+      allow create: if request.auth.uid == request.resource.data.userId;
+      allow update: if false;
+      allow delete: if request.auth.uid == resource.data.userId;
     }
 
-    // User-specific data, siloed by user ID
+    // User-specific profile data
     match /users/{userId} {
-      // User profile document
-      allow get: if request.auth.uid == userId;
-      allow create: if request.auth.uid == userId && request.resource.data.id == userId;
-      allow update: if request.auth.uid == userId && request.resource.data.id == resource.data.id;
-      allow delete: if false; // User deletion should be a managed process, not direct from client
-      allow list: if false; // Disallow listing all users
+      allow read, update, create: if request.auth.uid == userId;
+      allow delete: if false; 
+    }
 
-      // Subcollection: User's saved quotes
-      match /quotes/{quoteId} {
-        // A user can read and list their own quotes.
-        allow get, list: if request.auth.uid == userId;
-        
-        // A user can create a quote for themselves.
-        allow create: if request.auth.uid == userId && request.resource.data.userId == userId;
-        
-        // Quotes are immutable.
-        allow update: if false; 
-        
-        // A user can delete their own quote.
-        allow delete: if request.auth.uid == userId;
-      }
+    // Root collection for user quotes
+    match /quotes/{quoteId} {
+      // Allow reading/deleting a document if the user is the owner.
+      allow get, delete: if request.auth.uid == resource.data.userId;
+      // Allow creating a document if the user is the owner.
+      allow create: if request.auth.uid == request.resource.data.userId;
+      // Allow listing documents only if the query is filtered by the user's ID.
+      allow list: if request.auth.uid == request.query.userId;
+      // Disallow updates.
+      allow update: if false;
+    }
 
-      // Subcollection: User's progress on chapters
-      match /userChapterProgress/{userChapterProgressId} {
-        // A user can read and list their own progress.
-        allow get, list: if request.auth.uid == userId;
-        
-        // A user can create progress for themselves.
-        allow create: if request.auth.uid == userId && request.resource.data.userId == userId;
-        
-        // A user can update their own progress.
-        allow update: if request.auth.uid == userId && request.resource.data.userId == resource.data.userId;
+    // Root collection for user chapter progress
+    match /userChapterProgress/{progressId} {
+        // Allow full access if the user is the owner.
+        allow read, write: if request.auth.uid == request.resource.data.userId;
+        // Allow creating a document if the user is the owner.
+        allow create: if request.auth.uid == request.resource.data.userId;
+        // Allow listing documents only if the query is filtered by the user's ID.
+        allow list: if request.auth.uid == request.query.userId;
+    }
 
-        // A user can delete their own progress.
-        allow delete: if request.auth.uid == userId;
-
-        // Sub-subcollection: Revision reminders for chapter progress
-        match /revisionReminders/{revisionReminderId} {
-          // A user can read and list their own reminders.
-          allow get, list: if request.auth.uid == userId;
-          
-          // A user can create, update, and delete their own reminders.
-          allow create: if request.auth.uid == userId;
-          allow update: if request.auth.uid == userId;
-          allow delete: if request.auth.uid == userId;
-        }
-      }
+    // Root collection for revision reminders
+    match /revisionReminders/{reminderId} {
+        allow read, write: if request.auth.uid == request.resource.data.userId;
+        allow create: if request.auth.uid == request.resource.data.userId;
+        allow list: if request.auth.uid == request.query.userId;
     }
   }
 }

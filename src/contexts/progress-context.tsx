@@ -1,7 +1,7 @@
 'use client';
 
 import { createContext, useState, useEffect, useCallback, type ReactNode } from 'react';
-import { collection, doc, onSnapshot, FirestoreError } from 'firebase/firestore';
+import { collection, doc, onSnapshot, query, where, FirestoreError } from 'firebase/firestore';
 import { useFirestore, useUser, setDocumentNonBlocking, WithId, errorEmitter, FirestorePermissionError } from '@/firebase';
 import { ALL_SUBJECTS } from '@/lib/neet-syllabus';
 import type { Subject } from '@/lib/types';
@@ -12,7 +12,7 @@ export interface ChapterProgress {
   confidence: number;
 }
 
-export type UserChapterProgress = WithId<ChapterProgress>;
+export type UserChapterProgress = WithId<ChapterProgress & { subject: Subject; chapter: string; userId: string }>;
 
 export interface ProgressState {
   physics: Record<string, ChapterProgress>;
@@ -55,17 +55,18 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
       return;
     }
 
-    const progressCollectionRef = collection(firestore, 'users', user.uid, 'userChapterProgress');
+    const progressCollectionRef = collection(firestore, 'userChapterProgress');
+    const q = query(progressCollectionRef, where('userId', '==', user.uid));
 
     const unsubscribe = onSnapshot(
-      progressCollectionRef,
+      q,
       (snapshot) => {
         const newProgress = initialProgress();
         snapshot.forEach((doc) => {
-          const data = doc.data();
-          const [subject, chapterId] = doc.id.split('___'); // e.g. physics___Units and Measurements
-          if (subject in newProgress && chapterId in newProgress[subject as Subject]) {
-            newProgress[subject as Subject][chapterId] = {
+          const data = doc.data() as UserChapterProgress;
+          const { subject, chapter } = data;
+          if (subject && chapter && subject in newProgress && chapter in newProgress[subject as Subject]) {
+            newProgress[subject as Subject][chapter] = {
               completed: data.completed ?? false,
               questions: data.questions ?? 0,
               confidence: data.confidence ?? 50,
@@ -91,9 +92,12 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
   const updateProgress = useCallback(
     (subject: Subject, chapterId: string, values: Partial<ChapterProgress>) => {
       if (!user || !firestore) return;
-
-      const chapterDocId = `${subject}___${chapterId}`;
-      const docRef = doc(firestore, 'users', user.uid, 'userChapterProgress', chapterDocId);
+      
+      // Sanitize chapterId to be a valid Firestore document ID
+      const safeChapterId = chapterId.replace(/[^a-zA-Z0-9]/g, '_');
+      const docId = `${user.uid}_${subject}_${safeChapterId}`;
+      
+      const docRef = doc(firestore, 'userChapterProgress', docId);
 
       const currentChapterProgress = progress[subject]?.[chapterId] || { completed: false, questions: 0, confidence: 50 };
       const updatedData = { ...currentChapterProgress, ...values };
@@ -106,9 +110,15 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
           [chapterId]: updatedData,
         },
       }));
+      
+      const dataToSet = { 
+        ...updatedData, 
+        userId: user.uid,
+        subject: subject,
+        chapter: chapterId,
+      };
 
-      // Non-blocking update to Firestore, now including the userId
-      setDocumentNonBlocking(docRef, { ...updatedData, userId: user.uid }, { merge: true });
+      setDocumentNonBlocking(docRef, dataToSet, { merge: true });
     },
     [user, firestore, progress]
   );
