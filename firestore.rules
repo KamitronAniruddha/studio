@@ -3,7 +3,7 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Global, read-only data
+    // Global, read-only data for the syllabus
     match /chapters/{chapterId} {
       allow read: if true;
       allow write: if false; 
@@ -13,23 +13,38 @@ service cloud.firestore {
     match /loginCodes/{loginCode} {
       allow get: if true;
       allow list, update: if false;
-      // Users can only create codes for themselves
+      // A user can create a login code for themselves
       allow create: if request.resource.data.userId == request.auth.uid;
-      // Users can only delete their own codes
+      // A user can only delete their own login code
       allow delete: if resource.data.userId == request.auth.uid;
     }
 
-    // User-specific data is nested under the user's document
+    // User-specific data. All user data is nested under this path.
     match /users/{userId} {
-      // Users can read and update their own profile
+      // A user can only read or update their own profile document.
       allow read, update: if request.auth.uid == userId;
-      // New user profiles are created during signup
+      // A user can create their own profile document (e.g., on signup).
       allow create: if request.auth.uid == userId;
-      allow delete: if false; // Disallow deleting user profiles
+      // Users should not be able to delete their entire profile.
+      allow delete: if false;
 
-      // Rules for all subcollections under a user
-      // This single rule secures all user-owned data like quotes, progress, etc.
-      match /{subcollection}/{docId} {
+      // --- Explicit Subcollection Rules ---
+
+      // Rule for user-saved quotes
+      match /quotes/{quoteId} {
+        // Allow full read/write access only to the user who owns this data.
+        allow read, write: if request.auth.uid == userId;
+      }
+
+      // Rule for user chapter progress
+      match /userChapterProgress/{progressId} {
+        // Allow full read/write access only to the user who owns this data.
+        allow read, write: if request.auth.uid == userId;
+      }
+
+      // Rule for user revision reminders
+      match /revisionReminders/{reminderId} {
+        // Allow full read/write access only to the user who owns this data.
         allow read, write: if request.auth.uid == userId;
       }
     }
