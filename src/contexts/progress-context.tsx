@@ -1,7 +1,7 @@
 'use client';
 
 import { createContext, useState, useEffect, useCallback, type ReactNode } from 'react';
-import { collection, doc, onSnapshot, query, where, FirestoreError } from 'firebase/firestore';
+import { collection, doc, onSnapshot, query, FirestoreError } from 'firebase/firestore';
 import { useFirestore, useUser, setDocumentNonBlocking, WithId, errorEmitter, FirestorePermissionError } from '@/firebase';
 import { ALL_SUBJECTS } from '@/lib/neet-syllabus';
 import type { Subject } from '@/lib/types';
@@ -12,7 +12,7 @@ export interface ChapterProgress {
   confidence: number;
 }
 
-export type UserChapterProgress = WithId<ChapterProgress & { subject: Subject; chapter: string; userId: string }>;
+export type UserChapterProgress = WithId<ChapterProgress & { subject: Subject; chapter: string }>;
 
 export interface ProgressState {
   physics: Record<string, ChapterProgress>;
@@ -55,11 +55,11 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
       return;
     }
 
-    const progressCollectionRef = collection(firestore, 'userChapterProgress');
-    const q = query(progressCollectionRef, where('userId', '==', user.uid));
+    // Path to the subcollection for the current user
+    const progressCollectionRef = collection(firestore, 'users', user.uid, 'userChapterProgress');
 
     const unsubscribe = onSnapshot(
-      q,
+      progressCollectionRef, // No 'where' clause needed, path provides security and filtering
       (snapshot) => {
         const newProgress = initialProgress();
         snapshot.forEach((doc) => {
@@ -95,9 +95,10 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
       
       // Sanitize chapterId to be a valid Firestore document ID
       const safeChapterId = chapterId.replace(/[^a-zA-Z0-9]/g, '_');
-      const docId = `${user.uid}_${subject}_${safeChapterId}`;
+      const docId = `${subject}_${safeChapterId}`; // Simplified docId
       
-      const docRef = doc(firestore, 'userChapterProgress', docId);
+      // Path to the document in the user's subcollection
+      const docRef = doc(firestore, 'users', user.uid, 'userChapterProgress', docId);
 
       const currentChapterProgress = progress[subject]?.[chapterId] || { completed: false, questions: 0, confidence: 50 };
       const updatedData = { ...currentChapterProgress, ...values };
@@ -113,7 +114,7 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
       
       const dataToSet = { 
         ...updatedData, 
-        userId: user.uid,
+        // userId is no longer needed in the document body
         subject: subject,
         chapter: chapterId,
       };

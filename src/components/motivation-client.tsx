@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from 'react';
 import { useCollection, useFirestore, useUser, addDocumentNonBlocking, deleteDocumentNonBlocking, useMemoFirebase } from '@/firebase';
-import { collection, doc, serverTimestamp, query, orderBy, where } from 'firebase/firestore';
+import { collection, doc, serverTimestamp, query, orderBy } from 'firebase/firestore';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Textarea } from '@/components/ui/textarea';
@@ -16,7 +16,6 @@ interface Quote {
     text: string;
     isAiGenerated: boolean;
     createdAt: any;
-    userId: string;
 }
 
 export function MotivationClient() {
@@ -30,9 +29,9 @@ export function MotivationClient() {
     
     const quotesQuery = useMemoFirebase(() => {
         if (!user || !firestore) return null;
+        // Query the 'quotes' subcollection for the current user
         return query(
-            collection(firestore, 'quotes'), 
-            where('userId', '==', user.uid), 
+            collection(firestore, 'users', user.uid, 'quotes'),
             orderBy('createdAt', 'desc')
         );
     }, [firestore, user]);
@@ -58,10 +57,11 @@ export function MotivationClient() {
             text: text.trim(),
             isAiGenerated: isAi,
             createdAt: serverTimestamp(),
-            userId: user.uid,
+            // userId is no longer needed in the document itself
         };
         
-        const quotesColRef = collection(firestore, 'quotes');
+        // Get a reference to the user's 'quotes' subcollection
+        const quotesColRef = collection(firestore, 'users', user.uid, 'quotes');
         addDocumentNonBlocking(quotesColRef, quoteData);
 
         toast({ title: 'Quote Saved!', description: 'It has been added to your collection.' });
@@ -74,7 +74,8 @@ export function MotivationClient() {
 
     const handleDeleteQuote = (quoteId: string) => {
         if (!user || !firestore) return;
-        const quoteDocRef = doc(firestore, 'quotes', quoteId);
+        // Get a reference to the specific quote in the user's subcollection
+        const quoteDocRef = doc(firestore, 'users', user.uid, 'quotes', quoteId);
         deleteDocumentNonBlocking(quoteDocRef);
         toast({ title: 'Quote Deleted', variant: 'destructive' });
     };
