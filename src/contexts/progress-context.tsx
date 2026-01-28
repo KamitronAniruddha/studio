@@ -9,6 +9,7 @@ import type { Subject } from '@/lib/types';
 export interface ChapterProgress {
   completed: boolean;
   questions: number;
+  confidence: number;
 }
 
 export type UserChapterProgress = WithId<ChapterProgress>;
@@ -33,7 +34,7 @@ const initialProgress = (): ProgressState => {
     const chapters = ALL_SUBJECTS[subject as Subject];
     const subjectProgress: Record<string, ChapterProgress> = {};
     chapters.forEach((chapter) => {
-      subjectProgress[chapter] = { completed: false, questions: 0 };
+      subjectProgress[chapter] = { completed: false, questions: 0, confidence: 50 };
     });
     state[subject as Subject] = subjectProgress;
   }
@@ -62,8 +63,9 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
         const [subject, chapterId] = doc.id.split('___'); // e.g. physics___Units and Measurements
         if (subject in newProgress && chapterId in newProgress[subject as Subject]) {
           newProgress[subject as Subject][chapterId] = {
-            completed: data.completed,
-            questions: data.questions,
+            completed: data.completed ?? false,
+            questions: data.questions ?? 0,
+            confidence: data.confidence ?? 50,
           };
           hasData = true;
         }
@@ -85,7 +87,7 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
       const chapterDocId = `${subject}___${chapterId}`;
       const docRef = doc(firestore, 'users', user.uid, 'userChapterProgress', chapterDocId);
 
-      const currentChapterProgress = progress[subject]?.[chapterId] || { completed: false, questions: 0 };
+      const currentChapterProgress = progress[subject]?.[chapterId] || { completed: false, questions: 0, confidence: 50 };
       const updatedData = { ...currentChapterProgress, ...values };
 
       // Optimistic update

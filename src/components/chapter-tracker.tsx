@@ -3,11 +3,12 @@
 import { useProgress, type ChapterProgress } from '@/hooks/use-progress';
 import { ALL_SUBJECTS } from '@/lib/neet-syllabus';
 import type { Subject } from '@/lib/types';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card } from '@/components/ui/card';
 import { Switch } from '@/components/ui/switch';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Slider } from '@/components/ui/slider';
 
 interface ChapterTrackerProps {
   subject: Subject;
@@ -23,56 +24,66 @@ export function ChapterTracker({ subject }: ChapterTrackerProps) {
   };
 
   return (
-    <Card className="shadow-lg backdrop-blur-sm bg-card/50">
-      <CardHeader>
-        <CardTitle className="text-2xl capitalize">{subject}</CardTitle>
-        <CardDescription>Mark chapters as complete and log your practice questions.</CardDescription>
-      </CardHeader>
-      <CardContent>
-        <div className="space-y-4">
-          {!isLoaded ? (
-            Array.from({ length: 10 }).map((_, i) => (
-                <div key={i} className="flex items-center justify-between rounded-lg border p-4">
-                    <Skeleton className="h-6 w-3/5" />
-                    <div className="flex items-center gap-4">
-                        <Skeleton className="h-10 w-20" />
-                        <Skeleton className="h-6 w-12" />
-                    </div>
-                </div>
-            ))
-          ) : chapters.map((chapter, index) => (
-            <div
-              key={chapter}
-              className="flex flex-col sm:flex-row items-start sm:items-center justify-between rounded-lg border border-border/50 p-4 gap-4 transition-colors hover:bg-muted/50"
-              data-completed={subjectProgress[chapter]?.completed}
-            >
-              <div className='flex items-center gap-4'>
-                <span className='text-muted-foreground text-sm w-6 text-right'>{index+1}.</span>
-                <Label htmlFor={`switch-${chapter}`} className="flex-1 cursor-pointer text-base">
-                  {chapter}
-                </Label>
+    <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+      {!isLoaded ? (
+        Array.from({ length: 12 }).map((_, i) => (
+            <Skeleton key={i} className="h-48 w-full rounded-xl" />
+        ))
+      ) : chapters.map((chapter, index) => (
+        <Card
+          key={chapter}
+          className="flex flex-col justify-between p-5 transition-all duration-300 ease-in-out border-primary/10 hover:border-primary/30 hover:shadow-2xl hover:shadow-primary/10 hover:-translate-y-1 bg-card/50 backdrop-blur-sm data-[completed=true]:border-accent/50 data-[completed=true]:bg-accent/10"
+          data-completed={subjectProgress[chapter]?.completed}
+        >
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{subject} / Chapter {index + 1}</p>
+            <h3 className="font-bold mt-1 text-xl text-foreground">{chapter}</h3>
+          </div>
+
+          <div className="space-y-5 mt-4">
+            <div className="space-y-2">
+              <div className="flex justify-between items-center">
+                <Label htmlFor={`confidence-${chapter}`} className="text-sm font-medium">Confidence</Label>
+                <span className="text-sm font-mono w-10 text-right text-primary font-semibold">{subjectProgress[chapter]?.confidence ?? 50}%</span>
               </div>
-              <div className="flex items-center gap-4 ml-auto sm:ml-0">
-                <Input
-                  type="number"
-                  min="0"
-                  className="w-24 h-9 bg-transparent"
-                  placeholder="Count"
-                  value={subjectProgress[chapter]?.questions ?? 0}
-                  onChange={(e) => handleUpdate(chapter, { questions: parseInt(e.target.value, 10) || 0 })}
-                  aria-label={`Questions for ${chapter}`}
-                />
-                <Switch
-                  id={`switch-${chapter}`}
-                  checked={subjectProgress[chapter]?.completed ?? false}
-                  onCheckedChange={(checked) => handleUpdate(chapter, { completed: checked })}
-                  aria-label={`Mark ${chapter} as completed`}
-                />
+              <Slider
+                  id={`confidence-${chapter}`}
+                  min={0}
+                  max={100}
+                  step={10}
+                  value={[subjectProgress[chapter]?.confidence ?? 50]}
+                  onValueChange={(value) => handleUpdate(chapter, { confidence: value[0] })}
+                  aria-label={`Confidence for ${chapter}`}
+              />
+            </div>
+
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                  <Label htmlFor={`questions-${chapter}`} className="text-sm font-medium">MCQs</Label>
+                  <Input
+                    id={`questions-${chapter}`}
+                    type="number"
+                    min="0"
+                    className="w-20 h-9 bg-background/50 border-border/80"
+                    placeholder="0"
+                    value={subjectProgress[chapter]?.questions ?? ''}
+                    onChange={(e) => handleUpdate(chapter, { questions: parseInt(e.target.value, 10) || 0 })}
+                    aria-label={`Questions for ${chapter}`}
+                  />
+              </div>
+              <div className="flex items-center gap-3">
+                  <Label htmlFor={`switch-${chapter}`} className="text-sm font-medium">Done</Label>
+                  <Switch
+                    id={`switch-${chapter}`}
+                    checked={subjectProgress[chapter]?.completed ?? false}
+                    onCheckedChange={(checked) => handleUpdate(chapter, { completed: checked })}
+                    aria-label={`Mark ${chapter} as completed`}
+                  />
               </div>
             </div>
-          ))}
-        </div>
-      </CardContent>
-    </Card>
+          </div>
+        </Card>
+      ))}
+    </div>
   );
 }
