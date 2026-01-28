@@ -117,11 +117,11 @@ service cloud.firestore {
      * @principle Enforces document ownership for all operations on a user's private quotes.
      */
     match /users/{userId}/quotes/{quoteId} {
-      allow get: if isOwner(userId);
-      allow list: if isOwner(userId);
-      allow create: if isOwner(userId) && request.resource.data.userId == userId;
+      allow get: if request.auth.uid == userId;
+      allow list: if request.auth.uid == userId;
+      allow create: if request.auth.uid == userId && request.resource.data.userId == userId;
       allow update: if false; // Quotes are immutable
-      allow delete: if isExistingOwner(userId);
+      allow delete: if request.auth.uid == userId && resource != null;
     }
 
     /**
