@@ -38,18 +38,23 @@ service cloud.firestore {
 
     // Root collection for user chapter progress
     match /userChapterProgress/{progressId} {
-        // Allow full access if the user is the owner.
-        allow read, write: if request.auth.uid == request.resource.data.userId;
+        // Allow get and update access if the user is the owner.
+        allow get, update: if request.auth.uid == resource.data.userId;
         // Allow creating a document if the user is the owner.
         allow create: if request.auth.uid == request.resource.data.userId;
         // Allow listing documents only if the query is filtered by the user's ID.
         allow list: if request.auth.uid == request.query.userId;
+        // Disallow deletes for progress.
+        allow delete: if false;
     }
 
     // Root collection for revision reminders
     match /revisionReminders/{reminderId} {
-        allow read, write: if request.auth.uid == request.resource.data.userId;
+        // Allow document access if the user is the owner.
+        allow get, update, delete: if request.auth.uid == resource.data.userId;
+        // Allow creating a document if the user is the owner.
         allow create: if request.auth.uid == request.resource.data.userId;
+        // Allow listing documents only if the query is filtered by the user's ID.
         allow list: if request.auth.uid == request.query.userId;
     }
   }
