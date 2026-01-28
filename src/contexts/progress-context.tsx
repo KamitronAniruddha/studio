@@ -1,6 +1,8 @@
 'use client';
 
 import { createContext, useState, useEffect, useCallback, type ReactNode } from 'react';
+import { collection, doc, onSnapshot } from 'firebase/firestore';
+import { useFirestore, useUser, setDocumentNonBlocking, WithId } from '@/firebase';
 import { ALL_SUBJECTS } from '@/lib/neet-syllabus';
 import type { Subject } from '@/lib/types';
 
@@ -8,6 +10,8 @@ export interface ChapterProgress {
   completed: boolean;
   questions: number;
 }
+
+export type UserChapterProgress = WithId<ChapterProgress>;
 
 export interface ProgressState {
   physics: Record<string, ChapterProgress>;
@@ -17,7 +21,7 @@ export interface ProgressState {
 
 export interface ProgressContextType {
   progress: ProgressState;
-  updateProgress: (subject: Subject, chapter: string, values: Partial<ChapterProgress>) => void;
+  updateProgress: (subject: Subject, chapterId: string, values: Partial<ChapterProgress>) => void;
   isLoaded: boolean;
 }
 
@@ -39,58 +43,65 @@ const initialProgress = (): ProgressState => {
 export function ProgressProvider({ children }: { children: ReactNode }) {
   const [progress, setProgress] = useState<ProgressState>(initialProgress());
   const [isLoaded, setIsLoaded] = useState(false);
+  const firestore = useFirestore();
+  const { user } = useUser();
 
   useEffect(() => {
-    try {
-      const storedProgress = localStorage.getItem('neetProgress');
-      if (storedProgress) {
-        const parsedProgress = JSON.parse(storedProgress);
-        // Basic validation to merge stored data with initial structure
-        const mergedProgress = initialProgress();
-        Object.keys(mergedProgress).forEach(subjectKey => {
-            const subject = subjectKey as Subject;
-            if (parsedProgress[subject]) {
-                Object.keys(mergedProgress[subject]).forEach(chapter => {
-                    if(parsedProgress[subject][chapter]) {
-                        mergedProgress[subject][chapter] = parsedProgress[subject][chapter];
-                    }
-                });
-            }
-        });
-        setProgress(mergedProgress);
-      }
-    } catch (error) {
-      console.error('Failed to load progress from localStorage', error);
-    } finally {
+    if (!user || !firestore) {
+      setIsLoaded(false);
+      return;
+    }
+
+    const progressCollectionRef = collection(firestore, 'users', user.uid, 'userChapterProgress');
+
+    const unsubscribe = onSnapshot(progressCollectionRef, (snapshot) => {
+      const newProgress = initialProgress();
+      let hasData = false;
+      snapshot.forEach((doc) => {
+        const data = doc.data();
+        const [subject, chapterId] = doc.id.split('___'); // e.g. physics___Units and Measurements
+        if (subject in newProgress && chapterId in newProgress[subject as Subject]) {
+          newProgress[subject as Subject][chapterId] = {
+            completed: data.completed,
+            questions: data.questions,
+          };
+          hasData = true;
+        }
+      });
+      setProgress(newProgress);
       setIsLoaded(true);
-    }
-  }, []);
+    }, (error) => {
+        console.error("Error fetching progress: ", error);
+        setIsLoaded(true); // Still allow app to function
+    });
 
-  useEffect(() => {
-    if (isLoaded) {
-      try {
-        localStorage.setItem('neetProgress', JSON.stringify(progress));
-      } catch (error) {
-        console.error('Failed to save progress to localStorage', error);
-      }
-    }
-  }, [progress, isLoaded]);
+    return () => unsubscribe();
+  }, [user, firestore]);
 
   const updateProgress = useCallback(
-    (subject: Subject, chapter: string, values: Partial<ChapterProgress>) => {
-      setProgress((prev) => {
-        const newProgress = { ...prev };
-        newProgress[subject] = {
-          ...newProgress[subject],
-          [chapter]: {
-            ...newProgress[subject][chapter],
-            ...values,
-          },
-        };
-        return newProgress;
-      });
+    (subject: Subject, chapterId: string, values: Partial<ChapterProgress>) => {
+      if (!user || !firestore) return;
+
+      const chapterDocId = `${subject}___${chapterId}`;
+      const docRef = doc(firestore, 'users', user.uid, 'userChapterProgress', chapterDocId);
+
+      const currentChapterProgress = progress[subject]?.[chapterId] || { completed: false, questions: 0 };
+      const updatedData = { ...currentChapterProgress, ...values };
+
+      // Optimistic update
+      setProgress(prev => ({
+        ...prev,
+        [subject]: {
+          ...prev[subject],
+          [chapterId]: updatedData,
+        }
+      }));
+
+      // Non-blocking update to Firestore
+      setDocumentNonBlocking(docRef, updatedData, { merge: true });
+
     },
-    []
+    [user, firestore, progress]
   );
 
   const value = { progress, updateProgress, isLoaded };

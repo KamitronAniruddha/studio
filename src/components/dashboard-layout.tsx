@@ -9,9 +9,10 @@ import {
   LayoutDashboard,
   Sparkles,
   LogOut,
-  User,
+  User as UserIcon,
   Settings,
 } from 'lucide-react';
+import { getAuth, signOut } from 'firebase/auth';
 
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import {
@@ -36,11 +37,18 @@ import {
 } from '@/components/ui/sidebar';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 import { NeetProgressLogo } from './icons';
+import { useUser } from '@/firebase';
 
 const userAvatar = PlaceHolderImages.find((img) => img.id === 'user-avatar');
 
 export function DashboardLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const { user } = useUser();
+  const auth = getAuth();
+
+  const handleLogout = () => {
+    signOut(auth);
+  };
 
   const menuItems = [
     { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
@@ -82,12 +90,16 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
             <DropdownMenuTrigger asChild>
               <button className="flex w-full items-center gap-3 rounded-md p-2 text-left text-sm transition-colors hover:bg-sidebar-accent">
                 <Avatar className="h-9 w-9">
-                  {userAvatar && <AvatarImage src={userAvatar.imageUrl} alt="User Avatar" />}
-                  <AvatarFallback>U</AvatarFallback>
+                  {user?.photoURL ? (
+                    <AvatarImage src={user.photoURL} alt="User Avatar" />
+                  ) : (
+                    userAvatar && <AvatarImage src={userAvatar.imageUrl} alt="User Avatar" />
+                  )}
+                  <AvatarFallback>{user?.email?.charAt(0).toUpperCase() ?? 'U'}</AvatarFallback>
                 </Avatar>
                 <div className="flex flex-col truncate">
-                  <span className="font-semibold">User</span>
-                  <span className="text-xs text-muted-foreground">user@email.com</span>
+                  <span className="font-semibold">{user?.displayName ?? 'User'}</span>
+                  <span className="text-xs text-muted-foreground">{user?.email}</span>
                 </div>
               </button>
             </DropdownMenuTrigger>
@@ -95,7 +107,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
               <DropdownMenuLabel>My Account</DropdownMenuLabel>
               <DropdownMenuSeparator />
               <DropdownMenuItem>
-                <User className="mr-2 h-4 w-4" />
+                <UserIcon className="mr-2 h-4 w-4" />
                 <span>Profile</span>
               </DropdownMenuItem>
               <DropdownMenuItem>
@@ -103,11 +115,9 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
                 <span>Settings</span>
               </DropdownMenuItem>
               <DropdownMenuSeparator />
-              <DropdownMenuItem asChild>
-                <Link href="/login">
-                  <LogOut className="mr-2 h-4 w-4" />
-                  <span>Log out</span>
-                </Link>
+              <DropdownMenuItem onClick={handleLogout}>
+                <LogOut className="mr-2 h-4 w-4" />
+                <span>Log out</span>
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
