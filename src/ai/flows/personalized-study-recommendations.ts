@@ -46,17 +46,17 @@ const prompt = ai.definePrompt({
 
   Here is the student's data:
 
-  Physics Syllabus Completion: {{JSON.stringify physicsCompletion}}
-  Physical Chemistry Syllabus Completion: {{JSON.stringify physicalChemistryCompletion}}
-  Organic Chemistry Syllabus Completion: {{JSON.stringify organicChemistryCompletion}}
-  Inorganic Chemistry Syllabus Completion: {{JSON.stringify inorganicChemistryCompletion}}
-  Biology Syllabus Completion: {{JSON.stringify biologyCompletion}}
+  Physics Syllabus Completion: {{physicsCompletion}}
+  Physical Chemistry Syllabus Completion: {{physicalChemistryCompletion}}
+  Organic Chemistry Syllabus Completion: {{organicChemistryCompletion}}
+  Inorganic Chemistry Syllabus Completion: {{inorganicChemistryCompletion}}
+  Biology Syllabus Completion: {{biologyCompletion}}
 
-  Physics Questions Attempted: {{JSON.stringify physicsQuestionsAttempted}}
-  Physical Chemistry Questions Attempted: {{JSON.stringify physicalChemistryQuestionsAttempted}}
-  Organic Chemistry Questions Attempted: {{JSON.stringify organicChemistryQuestionsAttempted}}
-  Inorganic Chemistry Questions Attempted: {{JSON.stringify inorganicChemistryQuestionsAttempted}}
-  Biology Questions Attempted: {{JSON.stringify biologyQuestionsAttempted}}
+  Physics Questions Attempted: {{physicsQuestionsAttempted}}
+  Physical Chemistry Questions Attempted: {{physicalChemistryQuestionsAttempted}}
+  Organic Chemistry Questions Attempted: {{organicChemistryQuestionsAttempted}}
+  Inorganic Chemistry Questions Attempted: {{inorganicChemistryQuestionsAttempted}}
+  Biology Questions Attempted: {{biologyQuestionsAttempted}}
 
   Based on this data, provide specific and actionable study recommendations to help the student focus on their weak areas and improve their NEET exam preparation.
 `,
