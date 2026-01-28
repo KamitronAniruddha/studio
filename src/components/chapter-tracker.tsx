@@ -23,13 +23,13 @@ export function ChapterTracker({ subject }: ChapterTrackerProps) {
   };
 
   return (
-    <Card className="shadow-lg">
+    <Card className="shadow-lg backdrop-blur-sm bg-card/50">
       <CardHeader>
         <CardTitle className="text-2xl capitalize">{subject}</CardTitle>
         <CardDescription>Mark chapters as complete and log your practice questions.</CardDescription>
       </CardHeader>
       <CardContent>
-        <div className="space-y-6">
+        <div className="space-y-4">
           {!isLoaded ? (
             Array.from({ length: 10 }).map((_, i) => (
                 <div key={i} className="flex items-center justify-between rounded-lg border p-4">
@@ -40,19 +40,23 @@ export function ChapterTracker({ subject }: ChapterTrackerProps) {
                     </div>
                 </div>
             ))
-          ) : chapters.map((chapter) => (
+          ) : chapters.map((chapter, index) => (
             <div
               key={chapter}
-              className="flex flex-col sm:flex-row items-start sm:items-center justify-between rounded-lg border p-4 gap-4"
+              className="flex flex-col sm:flex-row items-start sm:items-center justify-between rounded-lg border border-border/50 p-4 gap-4 transition-colors hover:bg-muted/50"
+              data-completed={subjectProgress[chapter]?.completed}
             >
-              <Label htmlFor={`switch-${chapter}`} className="flex-1 cursor-pointer text-base">
-                {chapter}
-              </Label>
-              <div className="flex items-center gap-4 ml-auto">
+              <div className='flex items-center gap-4'>
+                <span className='text-muted-foreground text-sm w-6 text-right'>{index+1}.</span>
+                <Label htmlFor={`switch-${chapter}`} className="flex-1 cursor-pointer text-base">
+                  {chapter}
+                </Label>
+              </div>
+              <div className="flex items-center gap-4 ml-auto sm:ml-0">
                 <Input
                   type="number"
                   min="0"
-                  className="w-24 h-9"
+                  className="w-24 h-9 bg-transparent"
                   placeholder="Count"
                   value={subjectProgress[chapter]?.questions ?? 0}
                   onChange={(e) => handleUpdate(chapter, { questions: parseInt(e.target.value, 10) || 0 })}

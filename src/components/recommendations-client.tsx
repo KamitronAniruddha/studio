@@ -17,6 +17,7 @@ export function RecommendationsClient() {
 
   const handleGenerate = () => {
     startTransition(async () => {
+      setRecommendations(null);
       const result = await generateRecommendationsAction(progress);
       if (result.error) {
         toast({
@@ -42,7 +43,7 @@ export function RecommendationsClient() {
       </Button>
 
       {isPending && (
-        <Card className="shadow-lg">
+        <Card className="shadow-lg backdrop-blur-sm bg-card/50">
           <CardHeader>
             <Skeleton className="h-8 w-1/2" />
           </CardHeader>
@@ -55,14 +56,14 @@ export function RecommendationsClient() {
       )}
 
       {recommendations && !isPending && (
-        <Card className="shadow-lg animate-in fade-in-50">
+        <Card className="shadow-lg animate-in fade-in-50 backdrop-blur-sm bg-card/50 border-primary/20">
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-2xl">
-              <Sparkles className="h-6 w-6 text-accent" /> Your Personalized Study Plan
+              <Sparkles className="h-6 w-6 text-primary animate-glow" /> Your Personalized Study Plan
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="prose prose-blue max-w-none dark:prose-invert">
+            <div className="prose prose-invert max-w-none prose-p:text-foreground/90 prose-headings:text-primary prose-strong:text-foreground">
                 <p className='whitespace-pre-wrap'>{recommendations}</p>
             </div>
           </CardContent>
