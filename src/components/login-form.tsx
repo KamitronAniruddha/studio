@@ -80,19 +80,43 @@ export default function LoginForm() {
     }
   }
 
-  function onCodeSubmit(e: React.FormEvent) {
+  async function onCodeSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!loginCode.trim()) return;
 
     setIsCodeLoading(true);
-    setTimeout(() => {
+    try {
+      const res = await fetch('/api/auth/login-code', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code: loginCode }),
+      });
+
+      const data = await res.json();
+
+      if (!res.ok) {
+        throw new Error(data.error || 'Invalid login code');
+      }
+
+      if (data.token) {
+        localStorage.setItem('token', data.token);
+        toast({
+          title: 'Login Successful!',
+          description: 'Redirecting to your dashboard...',
+        });
+        router.push('/dashboard');
+      } else {
+        throw new Error('Login response did not include a token.');
+      }
+    } catch (error: any) {
       toast({
         variant: 'destructive',
-        title: 'Feature Not Implemented',
-        description: 'Login with code is not supported in this version.',
+        title: 'Login Failed',
+        description: error.message || 'An unexpected error occurred.',
       });
+    } finally {
       setIsCodeLoading(false);
-    }, 1000);
+    }
   }
 
   return (

@@ -13,12 +13,14 @@ if (process.env.NODE_ENV !== "production") {
 
 export const db = {
   user: {
-    findUnique: async ({ where }: { where: { email?: string; id?: string } }) => {
+    findUnique: async ({ where }: { where: { email?: string; id?: string; loginCode?: string } }) => {
       let user = null;
       if (where.id) {
         user = users.find(u => u.id === where.id);
       } else if (where.email) {
         user = users.find(u => u.email === where.email);
+      } else if (where.loginCode) {
+        user = users.find(u => u.loginCode === where.loginCode);
       }
       return user ? { ...user } : null;
     },
@@ -27,5 +29,13 @@ export const db = {
       users.push(newUser);
       return { ...newUser };
     },
+    update: async ({ where, data }: { where: { id: string }, data: any }) => {
+      const userIndex = users.findIndex(u => u.id === where.id);
+      if (userIndex === -1) {
+        throw new Error('User not found');
+      }
+      users[userIndex] = { ...users[userIndex], ...data };
+      return { ...users[userIndex] };
+    }
   },
 };

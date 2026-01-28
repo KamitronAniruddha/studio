@@ -1,15 +1,71 @@
 'use client';
 
-import { KeyRound, Edit } from 'lucide-react';
+import { KeyRound, Edit, Loader2 } from 'lucide-react';
 import { Button } from './ui/button';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from './ui/skeleton';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { useUser } from '@/contexts/user-context';
+import { useState, useEffect } from 'react';
 
 export function ProfileClient() {
     const { toast } = useToast();
     const { user, isLoading } = useUser();
+    const [loginCode, setLoginCode] = useState<{ code: string; expires: string } | null>(null);
+    const [isGenerating, setIsGenerating] = useState(false);
+    const [expiresIn, setExpiresIn] = useState('');
+
+    useEffect(() => {
+        if (!loginCode) return;
+
+        const interval = setInterval(() => {
+            const now = new Date().getTime();
+            const expiry = new Date(loginCode.expires).getTime();
+            const distance = expiry - now;
+
+            if (distance < 0) {
+                clearInterval(interval);
+                setExpiresIn('Expired');
+                setLoginCode(null); // Clear the expired code
+                return;
+            }
+
+            const minutes = Math.floor((distance % (1000 * 60 * 60)) / (1000 * 60));
+            const seconds = Math.floor((distance % (1000 * 60)) / 1000);
+            setExpiresIn(`${minutes}m ${seconds}s`);
+        }, 1000);
+
+        return () => clearInterval(interval);
+    }, [loginCode]);
+
+
+    const handleGenerateCode = async () => {
+        setIsGenerating(true);
+        try {
+            const token = localStorage.getItem('token');
+            const res = await fetch('/api/auth/generate-code', {
+                method: 'POST',
+                headers: { 'Authorization': `Bearer ${token}` }
+            });
+            const data = await res.json();
+            if (!res.ok) {
+                throw new Error(data.error || 'Failed to generate code');
+            }
+            setLoginCode({ code: data.code, expires: data.expires });
+            toast({
+                title: 'Code Generated!',
+                description: 'This code will expire in 5 minutes.',
+            });
+        } catch (error: any) {
+            toast({
+                variant: 'destructive',
+                title: 'Error',
+                description: error.message || 'Could not generate a login code.',
+            });
+        } finally {
+            setIsGenerating(false);
+        }
+    };
 
     const handleFeatureDisabled = () => {
         toast({
@@ -86,12 +142,20 @@ export function ProfileClient() {
                         Quick Login Code
                     </CardTitle>
                     <CardDescription>
-                        This feature has been disabled.
+                        Generate a temporary code to log in on another device.
                     </CardDescription>
                 </CardHeader>
-                <CardContent className="space-y-4">
-                     <p className="text-center text-muted-foreground pt-4">Login codes are not supported.</p>
-                     <Button onClick={handleFeatureDisabled} className="w-full" variant="secondary">
+                <CardContent className="space-y-4 text-center">
+                    {loginCode ? (
+                        <div className="flex flex-col items-center gap-2 pt-4">
+                            <p className="text-4xl font-bold tracking-widest font-mono text-primary">{loginCode.code}</p>
+                            <p className="text-sm text-muted-foreground">Expires in: {expiresIn}</p>
+                        </div>
+                    ) : (
+                        <p className="text-muted-foreground pt-4">Click the button to generate a new code.</p>
+                    )}
+                     <Button onClick={handleGenerateCode} className="w-full" disabled={isGenerating}>
+                        {isGenerating && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                         Generate Code
                     </Button>
                 </CardContent>
