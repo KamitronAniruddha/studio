@@ -1,4 +1,5 @@
-
+'use client';
+import { SyllabusEditor } from '@/components/syllabus-editor';
 import {
     Card,
     CardContent,
@@ -14,13 +15,11 @@ export default function AdminSyllabusPage() {
                 <CardHeader>
                     <CardTitle className="text-2xl">Syllabus Management</CardTitle>
                     <CardDescription>
-                        Here you can add, edit, or delete syllabus content for both NEET and JEE exams.
+                        Here you can edit syllabus content in the database. In the next step, we will connect the rest of the app to use this live data.
                     </CardDescription>
                 </CardHeader>
                 <CardContent>
-                    <div className="flex h-64 items-center justify-center rounded-lg border-2 border-dashed border-muted-foreground/30 bg-muted/20">
-                        <p className="text-muted-foreground">Syllabus editor coming soon...</p>
-                    </div>
+                    <SyllabusEditor />
                 </CardContent>
             </Card>
         </div>
