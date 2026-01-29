@@ -11,8 +11,7 @@ service cloud.firestore {
     // Admin check MUST rely on custom claims.
     function isAdmin() {
       // In production, you would set this claim using a Cloud Function
-      // after verifying a user's role. For now, this relies on the client.
-      // This is NOT secure for production role-based access control.
+      // after verifying a user's role. This is NOT secure for production.
       return isSignedIn() && request.auth.token.admin == true;
     }
     
@@ -24,12 +23,12 @@ service cloud.firestore {
 
     match /users/{userId} {
       // CREATE: A newly authenticated user can create their own document.
-      // This rule is simple and safe, checking only the UID, not document content.
       allow create: if isOwner(userId);
 
-      // GET: Admins can read any profile.
-      // Any signed-in user can get another non-deleted user's profile.
-      allow get: if isAdmin() || (isSignedIn() && resource.data.isDeleted == false);
+      // GET: Owners can read their own doc. Admins can read any doc.
+      // Other signed-in users can read non-deleted profiles.
+      // isOwner() check MUST come first to handle non-existent docs on signup.
+      allow get: if isOwner(userId) || isAdmin() || (isSignedIn() && resource.data.isDeleted == false);
 
       // LIST: Admins can list all users. Any signed-in user can list users.
       // Client queries MUST enforce filtering `isDeleted == false` for non-admins.
