@@ -5,6 +5,7 @@ import { useState, useEffect } from 'react';
 import { useUserProfile } from '@/contexts/user-profile-context';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogTrigger, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Timer } from 'lucide-react';
 import { Skeleton } from './ui/skeleton';
 
@@ -29,21 +30,36 @@ const calculateTimeLeft = (targetDate: Date) => {
     const difference = +targetDate - +new Date();
     let timeLeft = {
         total: difference,
+        totalWeeks: 0,
+        totalDays: 0,
+        totalHours: 0,
+        totalMinutes: 0,
+        totalSeconds: 0,
+        weeks: 0,
         days: 0,
         hours: 0,
         minutes: 0,
         seconds: 0,
-        weeks: 0,
     };
 
     if (difference > 0) {
+        const totalSeconds = Math.floor(difference / 1000);
+        const totalMinutes = Math.floor(totalSeconds / 60);
+        const totalHours = Math.floor(totalMinutes / 60);
+        const totalDays = Math.floor(totalHours / 24);
+
         timeLeft = {
             total: difference,
-            days: Math.floor(difference / (1000 * 60 * 60 * 24)),
-            hours: Math.floor((difference / (1000 * 60 * 60)) % 24),
-            minutes: Math.floor((difference / 1000 / 60) % 60),
-            seconds: Math.floor((difference / 1000) % 60),
-            weeks: Math.floor(difference / (1000 * 60 * 60 * 24 * 7)),
+            totalWeeks: Math.floor(totalDays / 7),
+            totalDays: totalDays,
+            totalHours: totalHours,
+            totalMinutes: totalMinutes,
+            totalSeconds: totalSeconds,
+            weeks: Math.floor(totalDays / 7),
+            days: totalDays % 7,
+            hours: totalHours % 24,
+            minutes: totalMinutes % 60,
+            seconds: totalSeconds % 60,
         };
     }
 
@@ -99,7 +115,7 @@ export function ExamCountdownCard() {
                         ) : (
                              <div className="text-center">
                                 <div className="text-6xl font-bold tracking-tighter text-primary">
-                                    {timeLeft.days}
+                                    {timeLeft.totalDays}
                                 </div>
                                 <p className="text-lg text-muted-foreground -mt-1">Days to Go</p>
                             </div>
@@ -121,24 +137,56 @@ export function ExamCountdownCard() {
                         <p className="text-muted-foreground">Congratulations on completing your exam!</p>
                     </div>
                 ) : (
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 py-8">
-                        <div className="text-center bg-secondary/50 p-4 rounded-lg">
-                            <p className="text-4xl font-bold text-primary">{timeLeft.weeks}</p>
-                            <p className="text-muted-foreground">Weeks</p>
-                        </div>
-                        <div className="text-center bg-secondary/50 p-4 rounded-lg">
-                            <p className="text-4xl font-bold text-primary">{timeLeft.days % 7}</p>
-                            <p className="text-muted-foreground">Days</p>
-                        </div>
-                        <div className="text-center bg-secondary/50 p-4 rounded-lg">
-                            <p className="text-4xl font-bold text-primary">{timeLeft.hours}</p>
-                            <p className="text-muted-foreground">Hours</p>
-                        </div>
-                         <div className="text-center bg-secondary/50 p-4 rounded-lg">
-                            <p className="text-4xl font-bold text-primary">{timeLeft.minutes}</p>
-                            <p className="text-muted-foreground">Minutes</p>
-                        </div>
-                    </div>
+                    <Tabs defaultValue="breakdown" className="w-full pt-4">
+                        <TabsList className="grid w-full grid-cols-2">
+                            <TabsTrigger value="breakdown">Breakdown</TabsTrigger>
+                            <TabsTrigger value="totals">Totals</TabsTrigger>
+                        </TabsList>
+                        <TabsContent value="breakdown" className="pt-4">
+                            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                                <div className="text-center bg-secondary/50 p-4 rounded-lg">
+                                    <p className="text-4xl font-bold text-primary">{timeLeft.weeks}</p>
+                                    <p className="text-muted-foreground">Weeks</p>
+                                </div>
+                                <div className="text-center bg-secondary/50 p-4 rounded-lg">
+                                    <p className="text-4xl font-bold text-primary">{timeLeft.days}</p>
+                                    <p className="text-muted-foreground">Days</p>
+                                </div>
+                                <div className="text-center bg-secondary/50 p-4 rounded-lg">
+                                    <p className="text-4xl font-bold text-primary">{timeLeft.hours}</p>
+                                    <p className="text-muted-foreground">Hours</p>
+                                </div>
+                                <div className="text-center bg-secondary/50 p-4 rounded-lg">
+                                    <p className="text-4xl font-bold text-primary">{timeLeft.minutes}</p>
+                                    <p className="text-muted-foreground">Minutes</p>
+                                </div>
+                            </div>
+                        </TabsContent>
+                        <TabsContent value="totals" className="pt-4">
+                            <div className="space-y-3">
+                                <div className="flex justify-between items-center bg-secondary/50 p-3 rounded-lg">
+                                    <span className="text-muted-foreground">Total Weeks</span>
+                                    <span className="font-bold text-primary text-lg">{timeLeft.totalWeeks.toLocaleString()}</span>
+                                </div>
+                                <div className="flex justify-between items-center bg-secondary/50 p-3 rounded-lg">
+                                    <span className="text-muted-foreground">Total Days</span>
+                                    <span className="font-bold text-primary text-lg">{timeLeft.totalDays.toLocaleString()}</span>
+                                </div>
+                                <div className="flex justify-between items-center bg-secondary/50 p-3 rounded-lg">
+                                    <span className="text-muted-foreground">Total Hours</span>
+                                    <span className="font-bold text-primary text-lg">{timeLeft.totalHours.toLocaleString()}</span>
+                                </div>
+                                <div className="flex justify-between items-center bg-secondary/50 p-3 rounded-lg">
+                                    <span className="text-muted-foreground">Total Minutes</span>
+                                    <span className="font-bold text-primary text-lg">{timeLeft.totalMinutes.toLocaleString()}</span>
+                                </div>
+                                <div className="flex justify-between items-center bg-secondary/50 p-3 rounded-lg">
+                                    <span className="text-muted-foreground">Total Seconds</span>
+                                    <span className="font-bold text-primary text-lg">{timeLeft.totalSeconds.toLocaleString()}</span>
+                                </div>
+                            </div>
+                        </TabsContent>
+                    </Tabs>
                 )}
             </DialogContent>
         </Dialog>
