@@ -1,0 +1,89 @@
+
+{
+  "entities": {
+    "UserProfile": {
+      "title": "User Profile",
+      "description": "Stores user profile information.",
+      "type": "object",
+      "properties": {
+        "displayName": {
+          "type": "string",
+          "description": "The user's display name."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "The user's email address."
+        },
+        "photoURL": {
+          "type": "string",
+          "format": "uri",
+          "description": "URL for the user's profile picture."
+        },
+        "classLevel": {
+          "type": "string",
+          "enum": [
+            "11",
+            "12",
+            "Dropper"
+          ],
+          "description": "The user's class level."
+        },
+        "targetYear": {
+          "type": "number",
+          "description": "The user's target exam year."
+        },
+        "exam": {
+          "type": "string",
+          "enum": [
+            "NEET",
+            "JEE"
+          ],
+          "description": "The exam the user is preparing for."
+        },
+        "onboardingCompleted": {
+          "type": "boolean",
+          "description": "Flag indicating if the user has completed onboarding."
+        }
+      },
+      "required": [
+        "displayName",
+        "email",
+        "onboardingCompleted"
+      ]
+    },
+    "UserProgress": {
+      "title": "User Progress",
+      "description": "Stores a user's progress through the syllabus.",
+      "type": "object",
+      "properties": {
+        "progress": {
+          "type": "object",
+          "description": "An object where keys are subjects and values are objects of chapter progress."
+        }
+      },
+      "required": [
+        "progress"
+      ]
+    }
+  },
+  "auth": {
+    "providers": [
+      "password"
+    ]
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/backend/entities/UserProfile"
+      },
+      "description": "User profile documents, where each document ID is the user's UID."
+    },
+    "/userProgress/{userId}": {
+      "schema": {
+        "$ref": "#/backend/entities/UserProgress"
+      },
+      "description": "Documents storing syllabus progress for each user, where the document ID is the user's UID."
+    }
+  }
+}
