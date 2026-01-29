@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useEffect, useState } from 'react';
@@ -184,9 +183,7 @@ export function UserList() {
                                                 </Button>
                                             </DropdownMenuTrigger>
                                             <DropdownMenuContent align="end">
-                                                <DialogTrigger asChild>
-                                                     <DropdownMenuItem>Ban User</DropdownMenuItem>
-                                                </DialogTrigger>
+                                                <DropdownMenuItem onSelect={() => setBanUser(user)}>Ban User</DropdownMenuItem>
                                                 {user.isBanned && <DropdownMenuItem onClick={() => handleUnbanUser(user)}>Unban User</DropdownMenuItem>}
                                             </DropdownMenuContent>
                                         </DropdownMenu>
