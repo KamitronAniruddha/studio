@@ -33,6 +33,7 @@ import { updateProfile } from 'firebase/auth';
 import { useRouter } from 'next/navigation';
 import { useAuth, useFirestore } from '@/firebase/provider';
 import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
 
 interface UserProfile {
     displayName: string;
@@ -60,6 +61,9 @@ export function ProfileClient() {
 
     const [isDialogOpen, setIsDialogOpen] = useState(false);
     const [isUpdating, setIsUpdating] = useState(false);
+
+    const currentYear = new Date().getFullYear();
+    const years = Array.from({ length: 10 }, (_, i) => currentYear + i);
 
     const form = useForm<z.infer<typeof profileFormSchema>>({
         resolver: zodResolver(profileFormSchema),
@@ -277,9 +281,20 @@ export function ProfileClient() {
                                         render={({ field }) => (
                                             <FormItem>
                                                 <FormLabel>Target Year</FormLabel>
-                                                <FormControl>
-                                                    <Input type="number" placeholder="e.g. 2025" {...field} disabled={isUpdating} />
-                                                </FormControl>
+                                                <Select onValueChange={(value) => field.onChange(Number(value))} value={String(field.value)} disabled={isUpdating}>
+                                                    <FormControl>
+                                                    <SelectTrigger>
+                                                        <SelectValue placeholder="Select a year" />
+                                                    </SelectTrigger>
+                                                    </FormControl>
+                                                    <SelectContent>
+                                                    {years.map((year) => (
+                                                        <SelectItem key={year} value={String(year)}>
+                                                        {year}
+                                                        </SelectItem>
+                                                    ))}
+                                                    </SelectContent>
+                                                </Select>
                                                 <FormMessage />
                                             </FormItem>
                                         )}
