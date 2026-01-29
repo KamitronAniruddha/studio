@@ -8,10 +8,93 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { useUser } from '@/firebase/auth/use-user';
 import { Input } from './ui/input';
 import { Label } from './ui/label';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+    DialogTrigger,
+  } from "@/components/ui/dialog";
+import {
+    Form,
+    FormControl,
+    FormField,
+    FormItem,
+    FormLabel,
+    FormMessage,
+} from '@/components/ui/form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { useForm } from 'react-hook-form';
+import * as z from 'zod';
+import { useState, useEffect } from 'react';
+import { updateProfile } from 'firebase/auth';
+import { useRouter } from 'next/navigation';
+import { useAuth } from '@/firebase/provider';
+
+
+const profileFormSchema = z.object({
+  displayName: z.string().min(1, { message: 'Name is required.' }),
+});
+
 
 export function ProfileClient() {
     const { toast } = useToast();
     const { user, loading: isLoading } = useUser();
+    const auth = useAuth();
+    const router = useRouter();
+
+    const [isDialogOpen, setIsDialogOpen] = useState(false);
+    const [isUpdating, setIsUpdating] = useState(false);
+
+    const form = useForm<z.infer<typeof profileFormSchema>>({
+        resolver: zodResolver(profileFormSchema),
+        defaultValues: {
+          displayName: '',
+        },
+      });
+  
+    // Reset form when user data is available
+    useEffect(() => {
+        if (user) {
+            form.reset({
+                displayName: user.displayName || '',
+            });
+        }
+    }, [user, form]);
+  
+    async function onSubmit(values: z.infer<typeof profileFormSchema>) {
+        if (!auth.currentUser) {
+            toast({
+                variant: "destructive",
+                title: "Not Authenticated",
+                description: "You must be logged in to update your profile.",
+            });
+            return;
+        }
+
+        setIsUpdating(true);
+        try {
+            await updateProfile(auth.currentUser, {
+                displayName: values.displayName,
+            });
+            toast({
+                title: "Profile Updated",
+                description: "Your name has been successfully updated.",
+            });
+            setIsDialogOpen(false);
+            router.refresh(); // Soft refresh to update UI with new user data
+        } catch (error: any) {
+            toast({
+                variant: "destructive",
+                title: "Update Failed",
+                description: error.message || "An unexpected error occurred.",
+            });
+        } finally {
+            setIsUpdating(false);
+        }
+    }
     
     const handleFeatureDisabled = () => {
         toast({
@@ -75,10 +158,45 @@ export function ProfileClient() {
                    }
                 </CardContent>
                  <CardContent className="flex justify-end">
-                    <Button type="button" variant="outline" onClick={handleFeatureDisabled}>
-                        <Edit className="mr-2 h-4 w-4" />
-                        Edit Profile
-                    </Button>
+                    <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+                        <DialogTrigger asChild>
+                            <Button type="button" variant="outline">
+                                <Edit className="mr-2 h-4 w-4" />
+                                Edit Profile
+                            </Button>
+                        </DialogTrigger>
+                        <DialogContent className="sm:max-w-[425px]">
+                            <DialogHeader>
+                                <DialogTitle>Edit profile</DialogTitle>
+                                <DialogDescription>
+                                    Make changes to your profile here. Click save when you're done.
+                                </DialogDescription>
+                            </DialogHeader>
+                            <Form {...form}>
+                                <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8 pt-4">
+                                    <FormField
+                                    control={form.control}
+                                    name="displayName"
+                                    render={({ field }) => (
+                                        <FormItem>
+                                            <FormLabel>Full Name</FormLabel>
+                                            <FormControl>
+                                                <Input placeholder="Your Name" {...field} disabled={isUpdating} />
+                                            </FormControl>
+                                            <FormMessage />
+                                        </FormItem>
+                                    )}
+                                    />
+                                    <DialogFooter>
+                                        <Button type="submit" disabled={isUpdating}>
+                                            {isUpdating && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                                            Save changes
+                                        </Button>
+                                    </DialogFooter>
+                                </form>
+                            </Form>
+                        </DialogContent>
+                    </Dialog>
                  </CardContent>
             </Card>
             <div className="space-y-8">
