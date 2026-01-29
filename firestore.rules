@@ -36,30 +36,25 @@ service cloud.firestore {
     }
 
     function isAddingSelfAsFriend(targetUserId) {
-      // Is the requester a valid, signed-in, non-banned user?
+      // A user can update another user's document IFF:
+      // 1. They are a valid, signed-in, non-banned user.
       let isRequesterValid = isSignedIn() && isNotBanned(request.auth.uid);
       
-      // Is this an update operation on an existing document?
+      // 2. They are not trying to friend themselves.
+      let isNotSelf = request.auth.uid != targetUserId;
+      
+      // 3. It's an update, not a create.
       let isUpdate = exists(/databases/$(database)/documents/users/$(targetUserId));
-      
-      if (!isUpdate) {
-        return false;
-      }
-      
-      // Are we only changing the 'friends' field?
-      // We check that all other fields are identical between the old and new document versions.
+
+      // 4. No fields other than 'friends' are being changed.
       let nonFriendFields = request.resource.data.keys().removeAll(['friends']);
       let nonFriendFieldsUnchanged = request.resource.data.subset(nonFriendFields) == resource.data.subset(nonFriendFields);
       
-      // Is the change to 'friends' specifically adding the requester's UID, and they are not already a friend?
-      let notAlreadyFriend = !resource.data.friends.hasAny([request.auth.uid]);
-      let addingSelfToFriends = request.resource.data.friends == resource.data.friends.concat([request.auth.uid]);
+      // 5. The change to the friends list is ONLY the addition of the requester's UID.
+      // This is a robust way to check an `arrayUnion` operation.
+      let isOnlyAddingSelf = request.resource.data.friends.toSet() == resource.data.friends.toSet().union([request.auth.uid].toSet());
       
-      return isRequesterValid &&
-             targetUserId != request.auth.uid && // Can't add self
-             nonFriendFieldsUnchanged &&
-             notAlreadyFriend &&
-             addingSelfToFriends;
+      return isRequesterValid && isNotSelf && isUpdate && nonFriendFieldsUnchanged && isOnlyAddingSelf;
     }
 
     function isChatParticipant(chatId) {
@@ -67,11 +62,16 @@ service cloud.firestore {
     }
 
     match /users/{userId} {
-      // Allow any signed-in user to read user profiles.
-      // This is required for the user directory to function.
-      // Security is maintained because the BanChecker component already prevents
-      // banned users from accessing the dashboard where this query is made.
+      // This is the key to fixing the "Could not load users" error.
+      // Any signed-in user can query the list of users for the directory.
+      // This is safe because the BanChecker component prevents banned users from
+      // reaching the page that makes this query.
       allow read: if isSignedIn();
+      
+      // This write rule allows:
+      // - Admins to write anything.
+      // - A user to write to their own profile (if not banned).
+      // - A user to add themselves to another user's friend list.
       allow write: if isAdmin() || (isOwner(userId) && isNotBanned(userId)) || isAddingSelfAsFriend(userId);
 
       // Users can manage their own quotes subcollection if not banned. Admins can too.
