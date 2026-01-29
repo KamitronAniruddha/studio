@@ -4,7 +4,7 @@
 import { useState, useEffect } from 'react';
 import { useFirestore } from '@/firebase/provider';
 import { useUserProfile, type UserProfile } from '@/contexts/user-profile-context';
-import { collection, query, onSnapshot, doc, getDoc, setDoc, deleteDoc, writeBatch, serverTimestamp } from 'firebase/firestore';
+import { collection, query, onSnapshot, doc, getDoc, setDoc, deleteDoc, writeBatch, serverTimestamp, where } from 'firebase/firestore';
 import { useFollowing } from '@/hooks/use-following';
 import { useFollowers } from '@/hooks/use-followers';
 import { Skeleton } from './ui/skeleton';
@@ -116,7 +116,7 @@ export function UserDirectory() {
     const [searchTerm, setSearchTerm] = useState('');
     
     useEffect(() => {
-        const q = query(collection(firestore, 'users'));
+        const q = query(collection(firestore, 'users'), where("isDeleted", "!=", true));
         const unsubscribe = onSnapshot(q, (snapshot) => {
             const userList = snapshot.docs
                 .map(doc => ({ id: doc.id, ...doc.data() } as UserWithId))

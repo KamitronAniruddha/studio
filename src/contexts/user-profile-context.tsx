@@ -21,6 +21,7 @@ export interface UserProfile {
   isBanned?: boolean;
   banExpiresAt?: Timestamp | null;
   hasPendingUnbanRequest?: boolean;
+  isDeleted?: boolean;
 }
 
 interface UserProfileContextType {
@@ -66,6 +67,7 @@ export function UserProfileProvider({ children }: { children: React.ReactNode })
           isBanned: data.isBanned ?? false,
           banExpiresAt: data.banExpiresAt ?? null,
           hasPendingUnbanRequest: data.hasPendingUnbanRequest ?? false,
+          isDeleted: data.isDeleted ?? false,
         });
       } else {
         setProfile(null);

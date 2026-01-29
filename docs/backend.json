@@ -54,6 +54,10 @@
           "type": "boolean",
           "description": "Flag indicating if the user is banned."
         },
+        "isDeleted": {
+          "type": "boolean",
+          "description": "Flag indicating if the user is soft-deleted."
+        },
         "banExpiresAt": {
           "type": "string",
           "format": "date-time",

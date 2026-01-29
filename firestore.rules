@@ -39,20 +39,21 @@ service cloud.firestore {
     // --- Collection Rules ---
 
     match /users/{userId} {
-      // Any signed-in user can read any other user's profile.
-      allow read: if isSignedIn();
+      // Admins can read any profile. Regular users can only read non-deleted profiles.
+      allow read: if isSignedIn() && (isAdmin() || resource.data.get('isDeleted', false) == false);
 
-      // A user can create their own document upon signup.
-      allow create: if isOwner(userId);
+      // A user can create their own document upon signup. isDeleted must be false.
+      allow create: if isOwner(userId) && request.resource.data.get('isDeleted', false) == false;
 
       // An owner can update their doc if not banned, or if setting the unban flag.
-      // An admin can update any user doc.
+      // An admin can update any user doc (including soft-deleting).
       allow update: if isAdmin() 
                    || (isOwner(userId) && isNotBanned())
                    || (isOwner(userId) && isOnlySettingUnbanRequestFlag());
       
       // An owner can delete their own account (if not banned), or an admin can delete any account.
-      allow delete: if isAdmin() || (isOwner(userId) && isNotBanned());
+      // For now, we favor soft-deletes managed by admins.
+      allow delete: if isAdmin();
 
 
       // Quotes Subcollection

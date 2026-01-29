@@ -35,7 +35,7 @@ export function PrivateChatList() {
         }
         
         const usersRef = collection(firestore, 'users');
-        const q = query(usersRef, where(documentId(), 'in', mutualIds));
+        const q = query(usersRef, where(documentId(), 'in', mutualIds), where("isDeleted", "!=", true));
 
         const unsubscribe = onSnapshot(q, (snapshot) => {
             const mutualsList = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as MutualConnection));
