@@ -2,19 +2,41 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+
+    function isOwner(userId) {
+      return request.auth != null && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return request.auth != null && request.auth.token.role == 'admin';
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
     match /users/{userId} {
+      // Admins can read/write any user profile.
       // Users can read and write to their own profile document.
-      allow read, write: if request.auth != null && request.auth.uid == userId;
+      allow read, write: if isOwner(userId) || isAdmin();
 
       // Users can manage their own quotes subcollection
       match /quotes/{quoteId} {
-        allow read, write: if request.auth != null && request.auth.uid == userId;
+        allow read, write: if isOwner(userId);
       }
     }
 
     match /userProgress/{userId} {
+      // Admins can read/write any user progress.
       // Users can read and write their own progress document.
-      allow read, write: if request.auth != null && request.auth.uid == userId;
+      allow read, write: if isOwner(userId) || isAdmin();
+    }
+    
+    match /syllabuses/{syllabusId} {
+      // Admins can manage syllabuses
+      allow write: if isAdmin();
+      // Any signed in user can read the syllabus
+      allow read: if isSignedIn();
     }
   }
 }

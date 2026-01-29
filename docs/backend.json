@@ -44,6 +44,11 @@
         "onboardingCompleted": {
           "type": "boolean",
           "description": "Flag indicating if the user has completed onboarding."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin", "user"],
+          "description": "The user's role in the application."
         }
       },
       "required": [
@@ -90,6 +95,30 @@
         "isAiGenerated",
         "createdAt"
       ]
+    },
+    "Syllabus": {
+      "title": "Syllabus",
+      "description": "Stores the syllabus for an exam subject.",
+      "type": "object",
+      "properties": {
+        "exam": {
+          "type": "string",
+          "enum": ["NEET", "JEE"],
+          "description": "The exam this syllabus belongs to."
+        },
+        "subject": {
+          "type": "string",
+          "description": "The subject of the syllabus (e.g., 'physics', 'biology')."
+        },
+        "chapters": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "An ordered list of chapter names for the subject."
+        }
+      },
+      "required": ["exam", "subject", "chapters"]
     }
   },
   "auth": {
@@ -115,6 +144,12 @@
         "$ref": "#/backend/entities/UserProgress"
       },
       "description": "Documents storing syllabus progress for each user, where the document ID is the user's UID."
+    },
+    "/syllabuses/{syllabusId}": {
+      "schema": {
+        "$ref": "#/backend/entities/Syllabus"
+      },
+      "description": "Collection of syllabus documents for each subject and exam."
     }
   }
 }
