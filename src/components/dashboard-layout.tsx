@@ -17,6 +17,7 @@ import {
   Calculator,
   Shield,
   MessageSquare,
+  Users,
 } from 'lucide-react';
 
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -79,6 +80,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
 
   menuItems.push(
     { href: '/dashboard/messages', label: 'Messages', icon: MessageSquare },
+    { href: '/dashboard/social', label: 'Social', icon: Users },
     { href: '/dashboard/recommendations', label: 'AI Coach', icon: Sparkles },
     { href: '/dashboard/motivation', label: 'Motivation', icon: Lightbulb }
   );
