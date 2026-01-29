@@ -8,6 +8,7 @@ import { Progress } from '@/components/ui/progress';
 import type { Subject } from '@/lib/types';
 import { BookOpen, Dna, FlaskConical, Atom, Hexagon, Calculator } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useUserProfile } from '@/contexts/user-profile-context';
 
 const subjectDetails: Record<Subject, { name: string; icon: React.ElementType; color: string; href?: string }> = {
   physics: { name: 'Physics', icon: BookOpen, color: 'text-chart-1' },
@@ -25,15 +26,43 @@ interface SubjectProgressCardProps {
 
 export function SubjectProgressCard({ subject }: SubjectProgressCardProps) {
   const { progress, isLoaded } = useProgress();
+  const { profile, loading: profileLoading } = useUserProfile();
 
-  if (!isLoaded || !progress[subject]) {
+  if (!isLoaded || profileLoading) {
     return <Skeleton className="h-[200px] w-full" />;
   }
+
+  let totalChapters = 0;
+  let completedChapters = 0;
+
+  if (profile?.exam === 'NEET' && subject === 'chemistry') {
+    const pcProgress = progress['physical-chemistry'];
+    const ocProgress = progress['organic-chemistry'];
+    const iocProgress = progress['inorganic-chemistry'];
+    
+    if (!pcProgress || !ocProgress || !iocProgress) {
+        return <Skeleton className="h-[200px] w-full" />;
+    }
+
+    const pcChapters = Object.keys(pcProgress);
+    const ocChapters = Object.keys(ocProgress);
+    const iocChapters = Object.keys(iocProgress);
+
+    totalChapters = pcChapters.length + ocChapters.length + iocChapters.length;
+    completedChapters = 
+        pcChapters.filter(c => pcProgress[c].completed).length +
+        ocChapters.filter(c => ocProgress[c].completed).length +
+        iocChapters.filter(c => iocProgress[c].completed).length;
+  } else {
+    const subjectProgress = progress[subject];
+    if (!subjectProgress) {
+        return <Skeleton className="h-[200px] w-full" />;
+    }
+    const chapters = Object.keys(subjectProgress);
+    totalChapters = chapters.length;
+    completedChapters = chapters.filter((chapter) => subjectProgress[chapter].completed).length;
+  }
   
-  const subjectProgress = progress[subject];
-  const chapters = Object.keys(subjectProgress);
-  const totalChapters = chapters.length;
-  const completedChapters = chapters.filter((chapter) => subjectProgress[chapter].completed).length;
   const progressPercentage = totalChapters > 0 ? (completedChapters / totalChapters) * 100 : 0;
   
   const { name, icon: Icon, color, href } = subjectDetails[subject];

@@ -18,14 +18,12 @@ export default function DashboardPage() {
   
   const exam = profile.exam;
 
-  const neetSubjects: ('physics' | 'physical-chemistry' | 'organic-chemistry' | 'inorganic-chemistry' | 'biology')[] = [
-    'physics', 'physical-chemistry', 'organic-chemistry', 'inorganic-chemistry', 'biology'
-  ];
+  const neetSubjects: ('physics' | 'chemistry' | 'biology')[] = ['physics', 'chemistry', 'biology'];
   
   const jeeSubjects: ('physics' | 'chemistry' | 'mathematics')[] = ['physics', 'chemistry', 'mathematics'];
 
   const subjects = exam === 'JEE' ? jeeSubjects : neetSubjects;
-  const gridCols = exam === 'JEE' ? 'lg:grid-cols-3' : 'lg:grid-cols-3 xl:grid-cols-5';
+  const gridCols = 'lg:grid-cols-3';
 
   return (
     <div className="flex flex-col gap-8">
