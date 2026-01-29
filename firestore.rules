@@ -62,13 +62,12 @@ service cloud.firestore {
              addingSelfToFriends;
     }
 
-    match /users/{userId} {
-      // Any signed-in user can read user profiles. Queries on this collection would fail
-      // if we tried to check the banned status here (which requires a get()), so we
-      // rely on the client-side BanChecker component to prevent banned users from
-      // accessing the UI that lists users. Write operations remain secure.
-      allow read: if isSignedIn();
+    function isChatParticipant(chatId) {
+        return request.auth != null && request.auth.uid in chatId.split('_');
+    }
 
+    match /users/{userId} {
+      allow read: if isSignedIn();
       allow write: if isAdmin() || (isOwner(userId) && isNotBanned(userId)) || isAddingSelfAsFriend(userId);
 
       // Users can manage their own quotes subcollection if not banned. Admins can too.
@@ -86,8 +85,8 @@ service cloud.firestore {
     match /syllabuses/{syllabusId} {
       // Admins can manage syllabuses
       allow write: if isAdmin();
-      // Any signed in user can read the syllabus if not banned.
-      allow read: if isSignedIn() && isNotBanned(request.auth.uid);
+      // Any signed in user can read the syllabus. UI-level checks prevent banned users from access.
+      allow read: if isSignedIn();
     }
 
     match /unbanRequests/{requestId} {
@@ -97,6 +96,14 @@ service cloud.firestore {
       // An admin can read/update/delete. A user can only read their own request.
       allow read: if isAdmin() || (request.auth != null && resource.data.userId == request.auth.uid);
       allow update, delete: if isAdmin();
+    }
+
+    match /chats/{chatId} {
+        allow read, write: if isChatParticipant(chatId);
+
+        match /messages/{messageId} {
+            allow read, write: if isChatParticipant(chatId);
+        }
     }
   }
 }

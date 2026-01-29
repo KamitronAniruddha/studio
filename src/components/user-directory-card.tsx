@@ -1,15 +1,18 @@
+
 'use client';
 
 import { Card } from '@/components/ui/card';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import type { UserProfile } from '@/contexts/user-profile-context';
 import { Button } from '@/components/ui/button';
-import { Check, Loader2, UserPlus } from 'lucide-react';
+import { Check, Loader2, UserPlus, MessageSquare } from 'lucide-react';
 import { useState } from 'react';
 import { useUserProfile } from '@/contexts/user-profile-context';
 import { useFirestore } from '@/firebase/provider';
 import { useToast } from '@/hooks/use-toast';
 import { doc, writeBatch, arrayUnion } from 'firebase/firestore';
+import { useRouter } from 'next/navigation';
+import { getChatId } from '@/lib/chat';
 
 interface UserDirectoryCardProps {
     user: UserProfile;
@@ -19,6 +22,7 @@ export function UserDirectoryCard({ user }: UserDirectoryCardProps) {
     const { profile: currentUserProfile } = useUserProfile();
     const firestore = useFirestore();
     const { toast } = useToast();
+    const router = useRouter();
     const [isUpdating, setIsUpdating] = useState(false);
 
     const isFriend = currentUserProfile?.friends?.includes(user.uid);
@@ -54,6 +58,12 @@ export function UserDirectoryCard({ user }: UserDirectoryCardProps) {
             setIsUpdating(false);
         }
     };
+    
+    const handleChat = () => {
+        if (!currentUserProfile) return;
+        const chatId = getChatId(currentUserProfile.uid, user.uid);
+        router.push(`/dashboard/chat/${chatId}`);
+    };
 
     return (
         <Card className="flex flex-col items-center justify-center p-6 text-center transition-all duration-300 hover:shadow-xl hover:-translate-y-1 bg-card/50">
@@ -66,21 +76,29 @@ export function UserDirectoryCard({ user }: UserDirectoryCardProps) {
             <h3 className="text-lg font-semibold truncate w-full">{user.displayName}</h3>
             <p className="text-sm text-muted-foreground mb-4">{user.exam} &bull; {user.targetYear}</p>
             
-            {isFriend ? (
-                <Button className="w-full" disabled variant="secondary">
-                    <Check className="mr-2 h-4 w-4" />
-                    Friends
-                </Button>
-            ) : (
-                <Button className="w-full" onClick={handleAddFriend} disabled={isUpdating}>
-                    {isUpdating ? (
-                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    ) : (
-                        <UserPlus className="mr-2 h-4 w-4" />
-                    )}
-                    Add Friend
-                </Button>
-            )}
+            <div className="w-full flex flex-col space-y-2">
+                {isFriend ? (
+                    <>
+                        <Button className="w-full" disabled variant="secondary">
+                            <Check className="mr-2 h-4 w-4" />
+                            Friends
+                        </Button>
+                        <Button className="w-full" variant="outline" onClick={handleChat}>
+                            <MessageSquare className="mr-2 h-4 w-4" />
+                            Chat
+                        </Button>
+                    </>
+                ) : (
+                    <Button className="w-full" onClick={handleAddFriend} disabled={isUpdating}>
+                        {isUpdating ? (
+                            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                        ) : (
+                            <UserPlus className="mr-2 h-4 w-4" />
+                        )}
+                        Add Friend
+                    </Button>
+                )}
+            </div>
         </Card>
     );
 }
