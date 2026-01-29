@@ -62,6 +62,13 @@
         "hasPendingUnbanRequest": {
           "type": "boolean",
           "description": "Flag indicating if the user has a pending unban request."
+        },
+        "friends": {
+            "type": "array",
+            "description": "An array of UIDs of the user's connections.",
+            "items": {
+                "type": "string"
+            }
         }
       },
       "required": [
@@ -167,6 +174,49 @@
         }
       },
       "required": ["userId", "userName", "userEmail", "reason", "status", "createdAt"]
+    },
+    "Chat": {
+        "title": "Chat",
+        "description": "Represents a conversation between two or more users.",
+        "type": "object",
+        "properties": {
+          "userIds": {
+            "type": "array",
+            "description": "Array of user UIDs participating in the chat.",
+            "items": { "type": "string" }
+          },
+          "lastMessage": {
+            "type": "string",
+            "description": "The text of the last message sent in the chat."
+          },
+          "lastMessageAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Timestamp of the last message."
+          }
+        },
+        "required": ["userIds"]
+    },
+    "ChatMessage": {
+        "title": "Chat Message",
+        "description": "Represents a single message within a chat.",
+        "type": "object",
+        "properties": {
+          "senderId": {
+            "type": "string",
+            "description": "The UID of the message sender."
+          },
+          "text": {
+            "type": "string",
+            "description": "The content of the message."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "The timestamp when the message was sent."
+          }
+        },
+        "required": ["senderId", "text", "createdAt"]
     }
   },
   "auth": {
@@ -204,6 +254,14 @@
             "$ref": "#/backend/entities/UnbanRequest"
         },
         "description": "Collection of unban requests from banned users."
+    },
+    "/chats/{chatId}": {
+        "schema": { "$ref": "#/backend/entities/Chat" },
+        "description": "Documents representing individual chat sessions."
+    },
+    "/chats/{chatId}/messages/{messageId}": {
+        "schema": { "$ref": "#/backend/entities/ChatMessage" },
+        "description": "A subcollection of messages within a chat."
     }
   }
 }
