@@ -14,18 +14,23 @@ service cloud.firestore {
     }
 
     function isAdmin() {
-      return isSignedIn() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+      // Check for custom claim first, then fallback to document role
+      return isSignedIn() && (request.auth.token.admin == true || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin');
     }
 
     function isNotBanned() {
       let userDoc = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+      // Allow access if isBanned is not present, or is explicitly false.
+      // Deny access if isBanned is true, unless the ban has expired.
       let isBanned = userDoc.get('isBanned', false);
       let banExpiresAt = userDoc.get('banExpiresAt', null);
-      
+
       return isBanned == false || (banExpiresAt != null && request.time > banExpiresAt);
     }
-
+    
     function isOnlySettingUnbanRequestFlag() {
+      // This function allows a banned user to make a single write to their own document
+      // to set the `hasPendingUnbanRequest` flag to true.
       return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hasPendingUnbanRequest'])
              && resource.data.get('hasPendingUnbanRequest', false) == false
              && request.resource.data.hasPendingUnbanRequest == true;
@@ -34,26 +39,17 @@ service cloud.firestore {
     // --- Collection Rules ---
 
     match /users/{userId} {
+      // Any signed-in user can read any other user's profile.
+      // This is needed for the user directory and chat member details.
       allow read: if isSignedIn();
+
+      // Users can only write to their own document.
+      // Admins can write to any user document.
+      // A banned user gets a special one-time permission to request an unban.
       allow write: if isAdmin() 
                    || (isOwner(userId) && isNotBanned())
                    || (isOwner(userId) && isOnlySettingUnbanRequestFlag());
 
-      // Follower / Following Subcollections
-      match /following/{targetId} {
-        // You can only read your own following list
-        allow read: if isOwner(userId);
-        // You can only create/delete in your own following list
-        allow create, delete: if isOwner(userId);
-      }
-      
-      match /followers/{followerId} {
-        // You can read who follows you
-        allow read: if isOwner(userId);
-        // A user can add/remove themselves as a follower to someone else
-        allow create, delete: if isOwner(followerId);
-      }
-      
       // Quotes Subcollection
       match /quotes/{quoteId} {
         allow read, write: if (isOwner(userId) && isNotBanned()) || isAdmin();
@@ -70,34 +66,54 @@ service cloud.firestore {
     }
 
     match /unbanRequests/{requestId} {
+       // A user can create a request if they are the owner of the request data
+       // AND they don't already have a pending request.
       allow create: if isOwner(request.resource.data.userId) &&
                        get(/databases/$(database)/documents/users/$(request.resource.data.userId)).data.get('hasPendingUnbanRequest', false) == false;
-      allow get: if isAdmin();
-      allow list: if isAdmin();
-      allow update, delete: if isAdmin();
+      
+      // Admins can read, update, and delete any request.
+      // We use `allow get` and `allow list` separately for security.
+      allow get, list, update, delete: if isAdmin();
     }
 
-     match /chats/{chatId} {
-      // Allow a user to read a chat document if they are a participant.
-      allow read: if isSignedIn() && request.auth.uid in resource.data.userIds;
+    match /groups/{groupId} {
+      // Helper functions for this resource
+      function isGroupMember(uid) {
+        return uid in resource.data.memberIds;
+      }
+      function isGroupAdmin(uid) {
+        return uid == resource.data.adminId;
+      }
+      function isCreatingGroup() {
+        let uid = request.auth.uid;
+        return uid == request.resource.data.adminId && uid in request.resource.data.memberIds;
+      }
 
-      // Allow a user to update an existing chat document (e.g. for lastMessage) if they are a participant.
-      allow update: if isSignedIn() && request.auth.uid in resource.data.userIds;
+      // Read a group doc if you are a member
+      allow read: if isGroupMember(request.auth.uid);
+      
+      // List groups (client must use 'array-contains' query)
+      allow list: if isSignedIn();
 
-      // Allow a user to create a new chat document if their UID is in the userIds array of the new document.
-      allow create: if isSignedIn() && request.auth.uid in request.resource.data.userIds;
+      // Create a group if you are the admin and a member in the new doc
+      allow create: if isCreatingGroup();
+
+      // Update a group if you are the admin (for members, name etc)
+      // or if you are a member just updating the last message details.
+      allow update: if isGroupAdmin(request.auth.uid) || 
+                      (isGroupMember(request.auth.uid) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastMessage', 'lastMessageAt']));
+
+      // Only admins can delete groups.
+      allow delete: if isGroupAdmin(request.auth.uid);
 
       match /messages/{messageId} {
-        // To read messages, the user must be a participant in the parent chat.
-        // The get() will fail if the chat doc doesn't exist, which is why we must create it first.
-        allow read: if isSignedIn() && request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.userIds;
+        // To read/list messages, you must be a member of the parent group doc.
+        allow read, list: if get(/databases/$(database)/documents/groups/$(groupId)).data.memberIds.hasAny([request.auth.uid]);
 
-        // To create a message, the user must be a participant and the sender must be themselves.
-        allow create: if isSignedIn() &&
-                         request.resource.data.senderId == request.auth.uid &&
-                         request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.userIds;
-
-        // Simple apps usually don't allow editing/deleting messages.
+        // To create a message, you must be a group member and the sender.
+        allow create: if get(/databases/$(database)/documents/groups/$(groupId)).data.memberIds.hasAny([request.auth.uid]) && request.resource.data.senderId == request.auth.uid;
+        
+        // Disallow editing/deleting messages for simplicity.
         allow update, delete: if false;
       }
     }

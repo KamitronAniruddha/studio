@@ -70,19 +70,6 @@
         "onboardingCompleted"
       ]
     },
-    "Follow": {
-        "title": "Follow",
-        "description": "Represents a follow relationship.",
-        "type": "object",
-        "properties": {
-            "createdAt": {
-                "type": "string",
-                "format": "date-time",
-                "description": "Timestamp of when the follow action occurred."
-            }
-        },
-        "required": ["createdAt"]
-    },
     "UserProgress": {
       "title": "User Progress",
       "description": "Stores a user's progress through the syllabus.",
@@ -181,48 +168,79 @@
       },
       "required": ["userId", "userName", "userEmail", "reason", "status", "createdAt"]
     },
-    "Chat": {
-        "title": "Chat",
-        "description": "Represents a conversation between two or more users.",
-        "type": "object",
-        "properties": {
-          "userIds": {
-            "type": "array",
-            "description": "Array of user UIDs participating in the chat.",
-            "items": { "type": "string" }
-          },
-          "lastMessage": {
+    "Group": {
+      "title": "Group",
+      "description": "Represents a user-created group for collaboration.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "The name of the group."
+        },
+        "description": {
+          "type": "string",
+          "description": "A short description of the group's purpose."
+        },
+        "photoURL": {
+          "type": "string",
+          "format": "uri",
+          "description": "URL for the group's profile picture."
+        },
+        "adminId": {
+          "type": "string",
+          "description": "The UID of the user who is the admin of the group."
+        },
+        "memberIds": {
+          "type": "array",
+          "description": "Array of user UIDs who are members of the group.",
+          "items": { "type": "string" }
+        },
+        "lastMessage": {
             "type": "string",
-            "description": "The text of the last message sent in the chat."
-          },
-          "lastMessageAt": {
+            "description": "The text of the last message sent in the group."
+        },
+        "lastMessageAt": {
             "type": "string",
             "format": "date-time",
             "description": "Timestamp of the last message."
-          }
         },
-        "required": ["userIds"]
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The timestamp when the group was created."
+        }
+      },
+      "required": ["name", "adminId", "memberIds", "createdAt"]
     },
-    "ChatMessage": {
-        "title": "Chat Message",
-        "description": "Represents a single message within a chat.",
-        "type": "object",
-        "properties": {
-          "senderId": {
-            "type": "string",
-            "description": "The UID of the message sender."
-          },
-          "text": {
-            "type": "string",
-            "description": "The content of the message."
-          },
-          "createdAt": {
-            "type": "string",
-            "format": "date-time",
-            "description": "The timestamp when the message was sent."
-          }
+    "GroupMessage": {
+      "title": "Group Chat Message",
+      "description": "Represents a single message within a group chat.",
+      "type": "object",
+      "properties": {
+        "senderId": {
+          "type": "string",
+          "description": "The UID of the message sender."
         },
-        "required": ["senderId", "text", "createdAt"]
+        "senderName": {
+            "type": "string",
+            "description": "The display name of the sender."
+        },
+        "senderPhotoURL": {
+            "type": "string",
+            "format": "uri",
+            "description": "The photo URL of the sender."
+        },
+        "text": {
+          "type": "string",
+          "description": "The content of the message."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The timestamp when the message was sent."
+        }
+      },
+      "required": ["senderId", "text", "createdAt"]
     }
   },
   "auth": {
@@ -236,14 +254,6 @@
         "$ref": "#/backend/entities/UserProfile"
       },
       "description": "User profile documents, where each document ID is the user's UID."
-    },
-     "/users/{userId}/following/{targetId}": {
-      "schema": { "$ref": "#/backend/entities/Follow" },
-      "description": "A subcollection representing who this user is following. The document ID is the UID of the user being followed."
-    },
-    "/users/{userId}/followers/{followerId}": {
-      "schema": { "$ref": "#/backend/entities/Follow" },
-      "description": "A subcollection representing who is following this user. The document ID is the UID of the follower."
     },
     "/users/{userId}/quotes/{quoteId}": {
       "schema": {
@@ -269,13 +279,13 @@
         },
         "description": "Collection of unban requests from banned users."
     },
-    "/chats/{chatId}": {
-        "schema": { "$ref": "#/backend/entities/Chat" },
-        "description": "Documents representing individual chat sessions."
+    "/groups/{groupId}": {
+      "schema": { "$ref": "#/backend/entities/Group" },
+      "description": "Collection of user-created groups."
     },
-    "/chats/{chatId}/messages/{messageId}": {
-        "schema": { "$ref": "#/backend/entities/ChatMessage" },
-        "description": "A subcollection of messages within a chat."
+    "/groups/{groupId}/messages/{messageId}": {
+      "schema": { "$ref": "#/backend/entities/GroupMessage" },
+      "description": "A subcollection of messages within a group."
     }
   }
 }

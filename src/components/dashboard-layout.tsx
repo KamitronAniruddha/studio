@@ -16,7 +16,6 @@ import {
   Loader2,
   Calculator,
   Shield,
-  Users,
   MessageSquare,
 } from 'lucide-react';
 
@@ -79,8 +78,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
   }
 
   menuItems.push(
-    { href: '/dashboard/social', label: 'Social', icon: Users },
-    { href: '/dashboard/chat', label: 'Chats', icon: MessageSquare },
+    { href: '/dashboard/messages', label: 'Messages', icon: MessageSquare },
     { href: '/dashboard/recommendations', label: 'AI Coach', icon: Sparkles },
     { href: '/dashboard/motivation', label: 'Motivation', icon: Lightbulb }
   );
