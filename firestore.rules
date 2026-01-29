@@ -35,12 +35,39 @@ service cloud.firestore {
         return false;
     }
 
+    function isAddingSelfAsFriend(targetUserId) {
+      // Is the requester a valid, signed-in, non-banned user?
+      let isRequesterValid = isSignedIn() && isNotBanned(request.auth.uid);
+      
+      // Is this an update operation on an existing document?
+      let isUpdate = exists(/databases/$(database)/documents/users/$(targetUserId));
+      
+      if (!isUpdate) {
+        return false;
+      }
+      
+      // Are we only changing the 'friends' field?
+      // We check that all other fields are identical between the old and new document versions.
+      let nonFriendFields = request.resource.data.keys().removeAll(['friends']);
+      let nonFriendFieldsUnchanged = request.resource.data.subset(nonFriendFields) == resource.data.subset(nonFriendFields);
+      
+      // Is the change to 'friends' specifically adding the requester's UID, and they are not already a friend?
+      let notAlreadyFriend = !resource.data.friends.hasAny([request.auth.uid]);
+      let addingSelfToFriends = request.resource.data.friends == resource.data.friends.concat([request.auth.uid]);
+      
+      return isRequesterValid &&
+             targetUserId != request.auth.uid && // Can't add self
+             nonFriendFieldsUnchanged &&
+             notAlreadyFriend &&
+             addingSelfToFriends;
+    }
+
     match /users/{userId} {
       // Admins can read/write any user profile.
       // Signed-in, non-banned users can read public profile information.
       // Users can write to their own profile if not banned.
       allow read: if (isSignedIn() && isNotBanned(request.auth.uid)) || isAdmin();
-      allow write: if isAdmin() || (isOwner(userId) && isNotBanned(userId));
+      allow write: if isAdmin() || (isOwner(userId) && isNotBanned(userId)) || isAddingSelfAsFriend(userId);
 
       // Users can manage their own quotes subcollection if not banned. Admins can too.
       match /quotes/{quoteId} {
