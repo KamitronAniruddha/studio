@@ -63,10 +63,7 @@ service cloud.firestore {
     }
 
     match /users/{userId} {
-      // Admins can read/write any user profile.
-      // Signed-in, non-banned users can read public profile information.
-      // Users can write to their own profile if not banned.
-      allow read: if (isSignedIn() && isNotBanned(request.auth.uid)) || isAdmin();
+      allow read: if isSignedIn();
       allow write: if isAdmin() || (isOwner(userId) && isNotBanned(userId)) || isAddingSelfAsFriend(userId);
 
       // Users can manage their own quotes subcollection if not banned. Admins can too.
