@@ -1,5 +1,6 @@
 
 'use client';
+import { use } from 'react';
 import { notFound } from 'next/navigation';
 import { ChapterTracker } from '@/components/chapter-tracker';
 import type { Subject } from '@/lib/types';
@@ -15,7 +16,7 @@ interface SubjectPageProps {
 }
 
 export default function SubjectPage({ params }: SubjectPageProps) {
-  const { subject } = params;
+  const { subject } = use(params);
   const { profile, loading } = useUserProfile();
 
   if (loading || !profile) {
