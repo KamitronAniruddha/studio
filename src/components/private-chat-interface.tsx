@@ -30,6 +30,8 @@ export function PrivateChatInterface({ otherUserId }: { otherUserId: string }) {
     const [chatId, setChatId] = useState<string | null>(null);
     const [loading, setLoading] = useState(true);
     const [isSending, setIsSending] = useState(false);
+    const [canChat, setCanChat] = useState(false);
+    const [isCheckingFollow, setIsCheckingFollow] = useState(true);
     const messagesEndRef = useRef<HTMLDivElement>(null);
     const { toast } = useToast();
 
@@ -47,6 +49,41 @@ export function PrivateChatInterface({ otherUserId }: { otherUserId: string }) {
             }
         });
     }, [currentUserProfile, otherUserId, firestore]);
+    
+    // Check for mutual follow status
+    useEffect(() => {
+        if (!currentUserProfile || !otherUserId || !chatId) return;
+
+        const checkStatus = async () => {
+            setIsCheckingFollow(true);
+            const chatDocRef = doc(firestore, 'privateChats', chatId);
+            const chatSnap = await getDoc(chatDocRef);
+            
+            if (chatSnap.exists()) {
+                // If chat already exists, they must be mutuals.
+                setCanChat(true);
+            } else {
+                // If chat doesn't exist, check for mutual follow.
+                try {
+                    const myFollowingRef = doc(firestore, `users/${currentUserProfile.uid}/following/${otherUserId}`);
+                    const otherFollowingRef = doc(firestore, `users/${otherUserId}/following/${currentUserProfile.uid}`);
+
+                    const [myFollowingSnap, otherFollowingSnap] = await Promise.all([
+                        getDoc(myFollowingRef),
+                        getDoc(otherFollowingRef)
+                    ]);
+
+                    setCanChat(myFollowingSnap.exists() && otherFollowingSnap.exists());
+                } catch (error) {
+                    console.error("Error checking follow status:", error);
+                    setCanChat(false);
+                }
+            }
+            setIsCheckingFollow(false);
+        };
+
+        checkStatus();
+    }, [currentUserProfile, otherUserId, firestore, chatId]);
 
     // Fetch messages once chat ID is known
     useEffect(() => {
@@ -59,7 +96,11 @@ export function PrivateChatInterface({ otherUserId }: { otherUserId: string }) {
             const msgs = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as PrivateChatMessage));
             setMessages(msgs);
             setLoading(false);
-        }, () => setLoading(false)); // Also stop loading on error
+        }, (error) => {
+            // This can happen if rules deny read access to an existing chat they aren't part of.
+            console.error("Error fetching messages:", error);
+            setLoading(false);
+        }); 
 
         return () => unsubscribe();
     }, [chatId, firestore]);
@@ -71,6 +112,16 @@ export function PrivateChatInterface({ otherUserId }: { otherUserId: string }) {
     const handleSendMessage = async (e: React.FormEvent) => {
         e.preventDefault();
         if (!newMessage.trim() || !currentUserProfile || !chatId) return;
+        
+        // Client-side check before attempting to write
+        if (!canChat && messages.length === 0) {
+            toast({
+                variant: 'destructive',
+                title: 'Cannot Send Message',
+                description: `You and ${otherUser?.displayName} must follow each other to chat.`
+            });
+            return;
+        }
 
         setIsSending(true);
         const text = newMessage.trim();
@@ -82,47 +133,41 @@ export function PrivateChatInterface({ otherUserId }: { otherUserId: string }) {
         try {
             const chatDoc = await getDoc(chatDocRef);
 
-            // If chat doesn't exist, create it first before adding a message.
             if (!chatDoc.exists()) {
-                // Create the chat document with the first message details
                 await setDoc(chatDocRef, {
                     participants: [currentUserProfile.uid, otherUserId],
                     lastMessage: text,
                     lastMessageAt: serverTimestamp(),
                 });
-
-                // Add the first message to the subcollection
                 await addDoc(messagesRef, {
                     text,
                     senderId: currentUserProfile.uid,
                     createdAt: serverTimestamp(),
                 });
             } else {
-                // If chat exists, use a batch write for efficiency
                 const batch = writeBatch(firestore);
-
-                // 1. Add new message to the messages subcollection
                 const newMessageRef = doc(messagesRef);
                 batch.set(newMessageRef, {
                     text,
                     senderId: currentUserProfile.uid,
                     createdAt: serverTimestamp(),
                 });
-
-                // 2. Update the last message on the parent chat document
                 batch.update(chatDocRef, {
                     lastMessage: text,
                     lastMessageAt: serverTimestamp(),
                 });
-                
                 await batch.commit();
             }
-        } catch (error) {
+        } catch (error: any) {
             console.error("Error sending message:", error);
+            let description = 'Could not send message. An unknown error occurred.';
+            if (error.code === 'permission-denied') {
+                description = `Could not send message. Please ensure you and ${otherUser?.displayName} still follow each other.`;
+            }
             toast({ 
                 variant: 'destructive', 
                 title: 'Error Sending Message', 
-                description: 'Could not send message. Please ensure you both follow each other.'
+                description: description
             });
             setNewMessage(text);
         } finally {
@@ -130,9 +175,11 @@ export function PrivateChatInterface({ otherUserId }: { otherUserId: string }) {
         }
     };
     
-    if (loading || !otherUser) {
+    if (loading || !otherUser || isCheckingFollow) {
         return <div className="flex justify-center items-center h-full"><Loader2 className="h-8 w-8 animate-spin" /></div>;
     }
+
+    const showInput = canChat || messages.length > 0;
 
     return (
         <Card className="w-full h-full flex flex-col bg-card/80 backdrop-blur-sm">
@@ -176,23 +223,30 @@ export function PrivateChatInterface({ otherUserId }: { otherUserId: string }) {
                         </div>
                     </div>
                 ))}
+                {messages.length === 0 && !isCheckingFollow && !canChat && (
+                    <div className="text-center text-muted-foreground pt-10">
+                        <p>You and {otherUser.displayName} must follow each other to send messages.</p>
+                    </div>
+                )}
                 <div ref={messagesEndRef} />
             </CardContent>
-            <CardFooter className="p-4 border-t bg-background/50">
-                <form onSubmit={handleSendMessage} className="w-full flex items-center gap-2">
-                    <Input
-                        value={newMessage}
-                        onChange={(e) => setNewMessage(e.target.value)}
-                        placeholder="Type a message..."
-                        autoComplete="off"
-                        disabled={isSending}
-                    />
-                    <Button type="submit" size="icon" disabled={!newMessage.trim() || isSending}>
-                        {isSending ? <Loader2 className="animate-spin"/> : <Send />}
-                        <span className="sr-only">Send message</span>
-                    </Button>
-                </form>
-            </CardFooter>
+            {showInput && (
+                 <CardFooter className="p-4 border-t bg-background/50">
+                    <form onSubmit={handleSendMessage} className="w-full flex items-center gap-2">
+                        <Input
+                            value={newMessage}
+                            onChange={(e) => setNewMessage(e.target.value)}
+                            placeholder="Type a message..."
+                            autoComplete="off"
+                            disabled={isSending}
+                        />
+                        <Button type="submit" size="icon" disabled={!newMessage.trim() || isSending}>
+                            {isSending ? <Loader2 className="animate-spin"/> : <Send />}
+                            <span className="sr-only">Send message</span>
+                        </Button>
+                    </form>
+                </CardFooter>
+            )}
         </Card>
     );
 }

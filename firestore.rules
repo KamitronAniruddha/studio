@@ -55,6 +55,7 @@ service cloud.firestore {
       }
 
       // Following subcollection: A user can manage their own list of people they are following.
+      // Read access is required for the backend to check for mutual follows.
       match /following/{followingId} {
         allow read: if isSignedIn();
         allow write: if isOwner(userId) && isNotBanned();
