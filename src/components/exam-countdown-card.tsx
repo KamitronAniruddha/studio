@@ -80,7 +80,7 @@ export function ExamCountdownCard() {
     const { profile, loading } = useUserProfile();
     const [examDates, setExamDates] = useState<{ name: string; date: Date }[]>([]);
     const [timeLefts, setTimeLefts] = useState<ReturnType<typeof calculateTimeLeft>[]>([]);
-    const [selectedCountdown, setSelectedCountdown] = useState<CountdownData | null>(null);
+    const [selectedCountdownIndex, setSelectedCountdownIndex] = useState<number | null>(null);
 
     useEffect(() => {
         if (profile?.exam && profile.targetYear) {
@@ -107,15 +107,6 @@ export function ExamCountdownCard() {
 
     if (!profile || examDates.length === 0 || timeLefts.length === 0) {
         return null;
-    }
-
-    const openDialogFor = (index: number) => {
-        if (!timeLefts[index]) return;
-        setSelectedCountdown({
-            name: examDates[index].name,
-            date: examDates[index].date,
-            timeLeft: timeLefts[index]
-        });
     }
 
     const isJee = profile.exam === 'JEE';
@@ -193,8 +184,16 @@ export function ExamCountdownCard() {
     }
 
     if (isJee) {
+        const selectedCountdownData = selectedCountdownIndex !== null && timeLefts[selectedCountdownIndex]
+        ? {
+            name: examDates[selectedCountdownIndex].name,
+            date: examDates[selectedCountdownIndex].date,
+            timeLeft: timeLefts[selectedCountdownIndex],
+        }
+        : null;
+        
         return (
-            <Dialog onOpenChange={(isOpen) => !isOpen && setSelectedCountdown(null)}>
+            <Dialog onOpenChange={(isOpen) => !isOpen && setSelectedCountdownIndex(null)}>
                 <Card className="flex flex-col bg-card/50 backdrop-blur-sm border-primary/10 transition-all duration-300">
                     <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                         <CardTitle className="text-xl font-medium">JEE Countdown</CardTitle>
@@ -207,7 +206,7 @@ export function ExamCountdownCard() {
                                 const timeLeft = timeLefts[index];
                                 const hasExamPassed = timeLeft.total <= 0;
                                 return (
-                                    <DialogTrigger asChild key={exam.name} onClick={() => openDialogFor(index)}>
+                                    <DialogTrigger asChild key={exam.name} onClick={() => setSelectedCountdownIndex(index)}>
                                         <div className="text-center p-4 rounded-lg bg-secondary/50 cursor-pointer group hover:bg-primary/10 transition-colors flex flex-col justify-center items-center h-full">
                                             <p className="text-sm font-semibold text-muted-foreground">{exam.name}</p>
                                             {hasExamPassed ? (
@@ -229,7 +228,7 @@ export function ExamCountdownCard() {
                         </div>
                     </CardContent>
                 </Card>
-                {selectedCountdown && renderDialogContent(selectedCountdown)}
+                {selectedCountdownData && renderDialogContent(selectedCountdownData)}
             </Dialog>
         );
     }
