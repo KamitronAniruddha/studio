@@ -143,7 +143,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
               <DropdownMenuLabel>My Account</DropdownMenuLabel>
               <DropdownMenuSeparator />
               {profile?.role === 'admin' && (
-                <DropdownMenuItem onClick={() => router.push('/admin/syllabus')}>
+                <DropdownMenuItem onClick={() => router.push('/admin')}>
                   <Shield className="mr-2 h-4 w-4" />
                   <span>Admin</span>
                 </DropdownMenuItem>
