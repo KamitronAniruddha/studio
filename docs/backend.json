@@ -58,6 +58,13 @@
           "type": "string",
           "format": "date-time",
           "description": "The timestamp when the user's ban expires."
+        },
+        "friends": {
+          "type": "array",
+          "items": {
+              "type": "string"
+          },
+          "description": "A list of UIDs for the user's friends."
         }
       },
       "required": [
