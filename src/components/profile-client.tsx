@@ -91,6 +91,7 @@ export function ProfileClient() {
 
         const fetchProfile = async () => {
             setIsLoadingProfile(true);
+            if (!user) return;
             const docRef = doc(firestore, 'users', user.uid);
             const docSnap = await getDoc(docRef);
 
@@ -139,7 +140,7 @@ export function ProfileClient() {
     }, [user, isUserLoading, firestore, form]);
   
     async function onSubmit(values: z.infer<typeof profileFormSchema>) {
-        if (!auth.currentUser || !user) {
+        if (!auth.currentUser) {
             toast({
                 variant: "destructive",
                 title: "Not Authenticated",
@@ -148,32 +149,36 @@ export function ProfileClient() {
             return;
         }
 
+        const currentUser = auth.currentUser;
         setIsUpdating(true);
         try {
             // Update auth profile (for display name)
-            if (auth.currentUser.displayName !== values.displayName) {
-                await updateProfile(auth.currentUser, {
+            if (currentUser.displayName !== values.displayName) {
+                await updateProfile(currentUser, {
                     displayName: values.displayName,
                 });
             }
             
             // Update firestore document
-            const userDocRef = doc(firestore, 'users', user.uid);
+            const userDocRef = doc(firestore, 'users', currentUser.uid);
             await setDoc(userDocRef, { 
                 displayName: values.displayName,
                 classLevel: values.classLevel,
                 targetYear: values.targetYear
              }, { merge: true });
             
+            await currentUser.reload();
+            
             // update local state
             setProfileData(prev => prev ? ({...prev, ...values}) : null);
+            
+            router.refresh();
 
             toast({
                 title: "Profile Updated",
                 description: "Your details have been successfully updated.",
             });
             setIsDialogOpen(false);
-            router.refresh();
         } catch (error: any) {
             toast({
                 variant: "destructive",
@@ -197,24 +202,27 @@ export function ProfileClient() {
         if (!event.target.files || event.target.files.length === 0) {
             return;
         }
-        if (!user || !auth.currentUser) {
+        if (!auth.currentUser) {
             toast({ variant: 'destructive', title: 'Not authenticated' });
             return;
         }
     
         const file = event.target.files[0];
+        const currentUser = auth.currentUser;
         setIsUploading(true);
     
         try {
-            const filePath = `profile-pictures/${user.uid}/${file.name}`;
+            const filePath = `profile-pictures/${currentUser.uid}/${file.name}`;
             const storageRef = ref(storage, filePath);
             const uploadResult = await uploadBytes(storageRef, file);
             const photoURL = await getDownloadURL(uploadResult.ref);
     
-            await updateProfile(auth.currentUser, { photoURL });
+            await updateProfile(currentUser, { photoURL });
     
-            const userDocRef = doc(firestore, 'users', user.uid);
+            const userDocRef = doc(firestore, 'users', currentUser.uid);
             await setDoc(userDocRef, { photoURL }, { merge: true });
+    
+            await currentUser.reload();
     
             setProfileData(prev => prev ? { ...prev, photoURL } : null);
             
@@ -468,5 +476,3 @@ export function ProfileClient() {
         </div>
     );
 }
-
-    
