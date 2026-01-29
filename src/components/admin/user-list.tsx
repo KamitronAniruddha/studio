@@ -207,12 +207,10 @@ export function UserList() {
                                                 <DropdownMenuItem onSelect={() => setBanUser(user)}>Ban User</DropdownMenuItem>
                                                 {user.isBanned && <DropdownMenuItem onClick={() => handleUnbanUser(user)}>Unban User</DropdownMenuItem>}
                                                 <DropdownMenuSeparator/>
-                                                <AlertDialogTrigger asChild>
-                                                    <DropdownMenuItem onSelect={() => setUserToDelete(user)} className="text-destructive focus:bg-destructive/10 focus:text-destructive">
-                                                        <Trash2 className="mr-2 h-4 w-4"/>
-                                                        Delete User
-                                                    </DropdownMenuItem>
-                                                </AlertDialogTrigger>
+                                                <DropdownMenuItem onSelect={() => setUserToDelete(user)} className="text-destructive focus:bg-destructive/10 focus:text-destructive">
+                                                    <Trash2 className="mr-2 h-4 w-4"/>
+                                                    Delete User
+                                                </DropdownMenuItem>
                                             </DropdownMenuContent>
                                         </DropdownMenu>
                                     )}
