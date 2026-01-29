@@ -42,12 +42,18 @@ service cloud.firestore {
       // Any signed-in user can read any other user's profile.
       allow read: if isSignedIn();
 
-      // Users can only write to their own document.
-      // Admins can write to any user document.
-      // A banned user gets a special one-time permission to request an unban.
-      allow write: if isAdmin() 
+      // A user can create their own document upon signup.
+      allow create: if isOwner(userId);
+
+      // An owner can update their doc if not banned, or if setting the unban flag.
+      // An admin can update any user doc.
+      allow update: if isAdmin() 
                    || (isOwner(userId) && isNotBanned())
                    || (isOwner(userId) && isOnlySettingUnbanRequestFlag());
+      
+      // An owner can delete their own account (if not banned), or an admin can delete any account.
+      allow delete: if isAdmin() || (isOwner(userId) && isNotBanned());
+
 
       // Quotes Subcollection
       match /quotes/{quoteId} {
