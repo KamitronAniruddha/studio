@@ -39,15 +39,21 @@ service cloud.firestore {
                    || (isOwner(userId) && isNotBanned())
                    || (isOwner(userId) && isOnlySettingUnbanRequestFlag());
 
-      // Connections Subcollection
-      match /connections/{connectionId} {
-        // Allow the two users involved in the connection to read it.
-        allow read: if isSignedIn() && (isOwner(userId) || isOwner(connectionId));
-        // Allow the two users involved to create or delete the connection documents.
-        // This enables a mutual connection to be made/broken in a single batch.
-        allow write: if isSignedIn() && (isOwner(userId) || isOwner(connectionId));
+      // Follower / Following Subcollections
+      match /following/{targetId} {
+        // You can only read your own following list
+        allow read: if isOwner(userId);
+        // You can only create/delete in your own following list
+        allow create, delete: if isOwner(userId);
       }
-
+      
+      match /followers/{followerId} {
+        // You can read who follows you
+        allow read: if isOwner(userId);
+        // A user can add/remove themselves as a follower to someone else
+        allow create, delete: if isOwner(followerId);
+      }
+      
       // Quotes Subcollection
       match /quotes/{quoteId} {
         allow read, write: if (isOwner(userId) && isNotBanned()) || isAdmin();
@@ -69,6 +75,16 @@ service cloud.firestore {
       allow get: if isAdmin();
       allow list: if isSignedIn();
       allow update, delete: if isAdmin();
+    }
+
+     match /chats/{chatId} {
+      // Only participants of the chat can read or write messages
+      allow read, write: if isSignedIn() && request.auth.uid in resource.data.userIds;
+
+      match /messages/{messageId} {
+        // A user must be a participant of the parent chat to read or write a message
+        allow read, write: if isSignedIn() && request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.userIds;
+      }
     }
   }
 }

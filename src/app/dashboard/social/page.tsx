@@ -10,7 +10,7 @@ import { Loader2, AlertTriangle, Users } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { UserDirectoryCard } from '@/components/user-directory-card';
 import { Input } from '@/components/ui/input';
-import { useConnections } from '@/hooks/use-connections';
+import { useFollows } from '@/hooks/use-follows';
 
 export default function SocialPage() {
   const firestore = useFirestore();
@@ -19,7 +19,7 @@ export default function SocialPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
-  const { connections, loading: connectionsLoading } = useConnections();
+  const { following, followers, loading: followsLoading } = useFollows();
 
 
   useEffect(() => {
@@ -53,7 +53,7 @@ export default function SocialPage() {
     user.email.toLowerCase().includes(searchTerm.toLowerCase())
   );
 
-  const pageLoading = loading || connectionsLoading;
+  const pageLoading = loading || followsLoading;
 
   return (
     <div className="flex flex-col gap-6">
@@ -94,7 +94,8 @@ export default function SocialPage() {
                 <UserDirectoryCard 
                     key={user.uid} 
                     user={user} 
-                    currentUserConnections={connections}
+                    currentUserFollowing={following}
+                    currentUserFollowers={followers}
                 />
             ))}
         </div>

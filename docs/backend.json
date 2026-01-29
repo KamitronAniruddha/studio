@@ -70,15 +70,15 @@
         "onboardingCompleted"
       ]
     },
-    "Connection": {
-        "title": "Connection",
-        "description": "Represents a connection between two users.",
+    "Follow": {
+        "title": "Follow",
+        "description": "Represents a follow relationship.",
         "type": "object",
         "properties": {
             "createdAt": {
                 "type": "string",
                 "format": "date-time",
-                "description": "Timestamp of when the connection was made."
+                "description": "Timestamp of when the follow action occurred."
             }
         },
         "required": ["createdAt"]
@@ -237,9 +237,13 @@
       },
       "description": "User profile documents, where each document ID is the user's UID."
     },
-    "/users/{userId}/connections/{connectionId}": {
-        "schema": { "$ref": "#/backend/entities/Connection" },
-        "description": "A subcollection representing connections to other users, where the document ID is the other user's UID."
+     "/users/{userId}/following/{targetId}": {
+      "schema": { "$ref": "#/backend/entities/Follow" },
+      "description": "A subcollection representing who this user is following. The document ID is the UID of the user being followed."
+    },
+    "/users/{userId}/followers/{followerId}": {
+      "schema": { "$ref": "#/backend/entities/Follow" },
+      "description": "A subcollection representing who is following this user. The document ID is the UID of the follower."
     },
     "/users/{userId}/quotes/{quoteId}": {
       "schema": {

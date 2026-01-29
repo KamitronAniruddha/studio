@@ -5,54 +5,80 @@ import { Card } from '@/components/ui/card';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import type { UserProfile } from '@/contexts/user-profile-context';
 import { Button } from '@/components/ui/button';
-import { Check, Loader2, UserPlus, MessageSquare } from 'lucide-react';
+import { Loader2, UserPlus, UserCheck, MessageSquare } from 'lucide-react';
 import { useState } from 'react';
 import { useUserProfile } from '@/contexts/user-profile-context';
 import { useFirestore } from '@/firebase/provider';
 import { useToast } from '@/hooks/use-toast';
-import { doc, writeBatch, serverTimestamp } from 'firebase/firestore';
+import { doc, writeBatch, serverTimestamp, deleteDoc } from 'firebase/firestore';
 import { useRouter } from 'next/navigation';
 import { getChatId } from '@/lib/chat';
 
 interface UserDirectoryCardProps {
     user: UserProfile;
-    currentUserConnections: string[];
+    currentUserFollowing: string[];
+    currentUserFollowers: string[];
 }
 
-export function UserDirectoryCard({ user, currentUserConnections }: UserDirectoryCardProps) {
+export function UserDirectoryCard({ user, currentUserFollowing, currentUserFollowers }: UserDirectoryCardProps) {
     const { profile: currentUserProfile } = useUserProfile();
     const firestore = useFirestore();
     const { toast } = useToast();
     const router = useRouter();
     const [isUpdating, setIsUpdating] = useState(false);
 
-    const isConnected = currentUserConnections.includes(user.uid);
+    const amIFollowing = currentUserFollowing.includes(user.uid);
+    const areTheyFollowing = currentUserFollowers.includes(user.uid);
+    const isMutual = amIFollowing && areTheyFollowing;
 
-    const handleConnect = async () => {
+    const handleFollow = async () => {
         if (!currentUserProfile) {
-            toast({ variant: 'destructive', title: 'You must be logged in to add connections.' });
+            toast({ variant: 'destructive', title: 'You must be logged in.' });
             return;
         }
-
         setIsUpdating(true);
         try {
             const batch = writeBatch(firestore);
             const timestamp = serverTimestamp();
 
-            // Document in current user's subcollection
-            const currentUserConnRef = doc(firestore, 'users', currentUserProfile.uid, 'connections', user.uid);
-            batch.set(currentUserConnRef, { createdAt: timestamp });
+            // 1. Add target user to my 'following' list
+            const followingRef = doc(firestore, 'users', currentUserProfile.uid, 'following', user.uid);
+            batch.set(followingRef, { createdAt: timestamp });
 
-            // Document in other user's subcollection
-            const otherUserConnRef = doc(firestore, 'users', user.uid, 'connections', currentUserProfile.uid);
-            batch.set(otherUserConnRef, { createdAt: timestamp });
+            // 2. Add me to target user's 'followers' list
+            const followerRef = doc(firestore, 'users', user.uid, 'followers', currentUserProfile.uid);
+            batch.set(followerRef, { createdAt: timestamp });
 
             await batch.commit();
-
-            toast({ title: 'Connection Added!', description: `You and ${user.displayName} are now connected.` });
-
+            toast({ title: `You are now following ${user.displayName}.` });
         } catch (error: any) {
-            toast({ variant: 'destructive', title: 'Error', description: `Could not add connection: ${error.message}` });
+            toast({ variant: 'destructive', title: 'Error', description: `Could not follow user: ${error.message}` });
+        } finally {
+            setIsUpdating(false);
+        }
+    };
+    
+    const handleUnfollow = async () => {
+        if (!currentUserProfile) {
+            toast({ variant: 'destructive', title: 'You must be logged in.' });
+            return;
+        }
+        setIsUpdating(true);
+        try {
+            const batch = writeBatch(firestore);
+
+            // 1. Remove target user from my 'following' list
+            const followingRef = doc(firestore, 'users', currentUserProfile.uid, 'following', user.uid);
+            batch.delete(followingRef);
+
+            // 2. Remove me from target user's 'followers' list
+            const followerRef = doc(firestore, 'users', user.uid, 'followers', currentUserProfile.uid);
+            batch.delete(followerRef);
+
+            await batch.commit();
+            toast({ title: `You have unfollowed ${user.displayName}.`, variant: 'default' });
+        } catch (error: any) {
+            toast({ variant: 'destructive', title: 'Error', description: `Could not unfollow user: ${error.message}` });
         } finally {
             setIsUpdating(false);
         }
@@ -62,6 +88,22 @@ export function UserDirectoryCard({ user, currentUserConnections }: UserDirector
         if (!currentUserProfile) return;
         const chatId = getChatId(currentUserProfile.uid, user.uid);
         router.push(`/dashboard/chat/${chatId}`);
+    };
+    
+    const renderButton = () => {
+        if (isUpdating) {
+            return <Button className="w-full" disabled><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Please wait</Button>;
+        }
+        if (isMutual) {
+            return <Button className="w-full" onClick={handleChat}><MessageSquare className="mr-2 h-4 w-4" /> Message</Button>;
+        }
+        if (amIFollowing) {
+            return <Button className="w-full" variant="secondary" onClick={handleUnfollow}><UserCheck className="mr-2 h-4 w-4" /> Following</Button>;
+        }
+        if (areTheyFollowing) {
+            return <Button className="w-full" onClick={handleFollow}><UserPlus className="mr-2 h-4 w-4" /> Follow Back</Button>;
+        }
+        return <Button className="w-full" variant="outline" onClick={handleFollow}><UserPlus className="mr-2 h-4 w-4" /> Follow</Button>;
     };
 
     return (
@@ -75,28 +117,11 @@ export function UserDirectoryCard({ user, currentUserConnections }: UserDirector
             <h3 className="text-lg font-semibold truncate w-full">{user.displayName}</h3>
             <p className="text-sm text-muted-foreground mb-4">{user.exam} &bull; {user.targetYear}</p>
             
-            <div className="w-full flex flex-col space-y-2">
-                {isConnected ? (
-                    <>
-                        <Button className="w-full" disabled variant="secondary">
-                            <Check className="mr-2 h-4 w-4" />
-                            Connected
-                        </Button>
-                        <Button className="w-full" variant="outline" onClick={handleChat}>
-                            <MessageSquare className="mr-2 h-4 w-4" />
-                            Chat
-                        </Button>
-                    </>
-                ) : (
-                    <Button className="w-full" onClick={handleConnect} disabled={isUpdating}>
-                        {isUpdating ? (
-                            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                        ) : (
-                            <UserPlus className="mr-2 h-4 w-4" />
-                        )}
-                        Add Connection
-                    </Button>
-                )}
+            <div className="w-full mt-auto">
+                {renderButton()}
+                 {amIFollowing && !isMutual && (
+                     <Button className="w-full mt-2" variant="ghost" size="sm" onClick={handleUnfollow}>Unfollow</Button>
+                 )}
             </div>
         </Card>
     );
