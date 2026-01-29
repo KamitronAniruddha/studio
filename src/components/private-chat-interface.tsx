@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
@@ -80,35 +79,51 @@ export function PrivateChatInterface({ otherUserId }: { otherUserId: string }) {
         const messagesRef = collection(chatDocRef, 'messages');
         
         try {
-            const batch = writeBatch(firestore);
-
-            // Create chat doc if it doesn't exist
             const chatDoc = await getDoc(chatDocRef);
+
+            // If chat doesn't exist, create it first before adding a message.
+            // This ensures the security rules for message creation can verify the parent doc.
             if (!chatDoc.exists()) {
-                 batch.set(chatDocRef, {
+                // Create the chat document with the first message details
+                await setDoc(chatDocRef, {
                     members: [currentUserProfile.uid, otherUserId],
+                    lastMessage: text,
                     lastMessageAt: serverTimestamp(),
-                 });
+                });
+
+                // Add the first message to the subcollection
+                await addDoc(messagesRef, {
+                    text,
+                    senderId: currentUserProfile.uid,
+                    createdAt: serverTimestamp(),
+                });
+            } else {
+                // If chat exists, use a batch write for efficiency
+                const batch = writeBatch(firestore);
+
+                // 1. Add new message to the messages subcollection
+                const newMessageRef = doc(messagesRef);
+                batch.set(newMessageRef, {
+                    text,
+                    senderId: currentUserProfile.uid,
+                    createdAt: serverTimestamp(),
+                });
+
+                // 2. Update the last message on the parent chat document
+                batch.update(chatDocRef, {
+                    lastMessage: text,
+                    lastMessageAt: serverTimestamp(),
+                });
+                
+                await batch.commit();
             }
-
-            // Add new message
-            const newMessageDoc = doc(messagesRef);
-            batch.set(newMessageDoc, {
-                text,
-                senderId: currentUserProfile.uid,
-                createdAt: serverTimestamp(),
-            });
-            
-            // Update chat's last message
-            batch.update(chatDocRef, {
-                lastMessage: text,
-                lastMessageAt: serverTimestamp(),
-            });
-
-            await batch.commit();
         } catch (error) {
             console.error("Error sending message:", error);
-            toast({ variant: 'destructive', title: 'Error sending message' });
+            toast({ 
+                variant: 'destructive', 
+                title: 'Error Sending Message', 
+                description: 'Could not send message. Please ensure you both follow each other.'
+            });
             setNewMessage(text);
         } finally {
             setIsSending(false);
