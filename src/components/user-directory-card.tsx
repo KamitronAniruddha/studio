@@ -1,4 +1,3 @@
-
 'use client';
 
 import { Card } from '@/components/ui/card';
@@ -10,7 +9,7 @@ import { useState } from 'react';
 import { useUserProfile } from '@/contexts/user-profile-context';
 import { useFirestore } from '@/firebase/provider';
 import { useToast } from '@/hooks/use-toast';
-import { doc, writeBatch, serverTimestamp, deleteDoc } from 'firebase/firestore';
+import { doc, writeBatch, serverTimestamp, deleteDoc, setDoc } from 'firebase/firestore';
 import { useRouter } from 'next/navigation';
 import { getChatId } from '@/lib/chat';
 
@@ -84,10 +83,30 @@ export function UserDirectoryCard({ user, currentUserFollowing, currentUserFollo
         }
     };
     
-    const handleChat = () => {
+    const handleChat = async () => {
         if (!currentUserProfile) return;
+        setIsUpdating(true);
         const chatId = getChatId(currentUserProfile.uid, user.uid);
-        router.push(`/dashboard/chat/${chatId}`);
+        const chatDocRef = doc(firestore, 'chats', chatId);
+
+        try {
+            // Use setDoc with merge to create the doc if it doesn't exist,
+            // or do nothing if it already does. This ensures the security rule for reading messages will pass.
+            await setDoc(chatDocRef, {
+                userIds: [currentUserProfile.uid, user.uid].sort()
+            }, { merge: true });
+            
+            router.push(`/dashboard/chat/${chatId}`);
+        } catch (error: any) {
+            console.error("Error starting chat: ", error);
+            toast({
+                variant: 'destructive',
+                title: 'Could not start chat',
+                description: 'An unexpected error occurred. Please check your connection and try again.'
+            });
+        } finally {
+            // No need to set isUpdating to false if navigating away
+        }
     };
     
     const renderButton = () => {

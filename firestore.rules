@@ -73,17 +73,32 @@ service cloud.firestore {
       allow create: if isOwner(request.resource.data.userId) &&
                        get(/databases/$(database)/documents/users/$(request.resource.data.userId)).data.get('hasPendingUnbanRequest', false) == false;
       allow get: if isAdmin();
-      allow list: if isSignedIn();
+      allow list: if isAdmin();
       allow update, delete: if isAdmin();
     }
 
      match /chats/{chatId} {
-      // Only participants of the chat can read or write messages
-      allow read, write: if isSignedIn() && request.auth.uid in resource.data.userIds;
+      // Allow a user to read a chat document if they are a participant.
+      allow read: if isSignedIn() && request.auth.uid in resource.data.userIds;
+
+      // Allow a user to update an existing chat document (e.g. for lastMessage) if they are a participant.
+      allow update: if isSignedIn() && request.auth.uid in resource.data.userIds;
+
+      // Allow a user to create a new chat document if their UID is in the userIds array of the new document.
+      allow create: if isSignedIn() && request.auth.uid in request.resource.data.userIds;
 
       match /messages/{messageId} {
-        // A user must be a participant of the parent chat to read or write a message
-        allow read, write: if isSignedIn() && request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.userIds;
+        // To read messages, the user must be a participant in the parent chat.
+        // The get() will fail if the chat doc doesn't exist, which is why we must create it first.
+        allow read: if isSignedIn() && request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.userIds;
+
+        // To create a message, the user must be a participant and the sender must be themselves.
+        allow create: if isSignedIn() &&
+                         request.resource.data.senderId == request.auth.uid &&
+                         request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.userIds;
+
+        // Simple apps usually don't allow editing/deleting messages.
+        allow update, delete: if false;
       }
     }
   }
