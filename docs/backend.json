@@ -128,6 +128,41 @@
         }
       },
       "required": ["exam", "subject", "chapters"]
+    },
+    "UnbanRequest": {
+      "title": "Unban Request",
+      "description": "A request from a banned user to be unbanned.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "The UID of the user making the request."
+        },
+        "userName": {
+          "type": "string",
+          "description": "The display name of the user."
+        },
+        "userEmail": {
+          "type": "string",
+          "format": "email",
+          "description": "The email of the user."
+        },
+        "reason": {
+          "type": "string",
+          "description": "The reason provided by the user for the unban request."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "reviewed"],
+          "description": "The current status of the request."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The timestamp when the request was created."
+        }
+      },
+      "required": ["userId", "userName", "userEmail", "reason", "status", "createdAt"]
     }
   },
   "auth": {
@@ -159,6 +194,12 @@
         "$ref": "#/backend/entities/Syllabus"
       },
       "description": "Collection of syllabus documents for each subject and exam."
+    },
+    "/unbanRequests/{requestId}": {
+        "schema": {
+            "$ref": "#/backend/entities/UnbanRequest"
+        },
+        "description": "Collection of unban requests from banned users."
     }
   }
 }
