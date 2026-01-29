@@ -13,15 +13,17 @@ export function AdminNav() {
     return (
         <nav className="grid items-start gap-1">
             {navItems.map(item => (
-                <Link key={item.href} href={item.href} legacyBehavior passHref>
-                    <Button
-                        variant={pathname.startsWith(item.href) ? 'secondary' : 'ghost'}
-                        className="w-full justify-start"
-                    >
+                <Button
+                    key={item.href}
+                    asChild
+                    variant={pathname.startsWith(item.href) ? 'secondary' : 'ghost'}
+                    className="w-full justify-start"
+                >
+                    <Link href={item.href}>
                         <item.icon className="mr-3 h-4 w-4" />
                         {item.label}
-                    </Button>
-                </Link>
+                    </Link>
+                </Button>
             ))}
         </nav>
     );
