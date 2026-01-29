@@ -13,24 +13,23 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == userId;
     }
 
+    // Checks for an 'admin' custom claim first, then falls back to the document role.
+    // This allows admin checks to work in 'list' queries where 'get' is not allowed.
     function isAdmin() {
-      // Check for custom claim first, then fallback to document role
       return isSignedIn() && (request.auth.token.admin == true || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin');
     }
 
     function isNotBanned() {
       let userDoc = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
-      // Allow access if isBanned is not present, or is explicitly false.
-      // Deny access if isBanned is true, unless the ban has expired.
       let isBanned = userDoc.get('isBanned', false);
       let banExpiresAt = userDoc.get('banExpiresAt', null);
 
       return isBanned == false || (banExpiresAt != null && request.time > banExpiresAt);
     }
     
-    function isOnlySettingUnbanRequestFlag() {
-      // This function allows a banned user to make a single write to their own document
-      // to set the `hasPendingUnbanRequest` flag to true.
+    // Allows a banned user to write to their doc ONLY to set the unban request flag.
+    function isRequestingUnban() {
+      // Ensure only 'hasPendingUnbanRequest' is being changed from false to true.
       return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hasPendingUnbanRequest'])
              && resource.data.get('hasPendingUnbanRequest', false) == false
              && request.resource.data.hasPendingUnbanRequest == true;
@@ -39,40 +38,39 @@ service cloud.firestore {
     // --- Collection Rules ---
 
     match /users/{userId} {
+      // A user can create their own document. The new document must not be marked as deleted.
+      allow create: if isOwner(userId) && request.resource.data.get('isDeleted', false) == false;
+
       // Admins can read any profile. Regular users can only read non-deleted profiles.
       allow read: if isSignedIn() && (isAdmin() || resource.data.get('isDeleted', false) == false);
 
-      // A user can create their own document upon signup. isDeleted must be false.
-      allow create: if isOwner(userId) && request.resource.data.get('isDeleted', false) == false;
-
-      // An owner can update their doc if not banned, or if setting the unban flag.
-      // An admin can update any user doc (including soft-deleting).
+      // An admin can update any user doc. An owner can update their own if not banned, or if requesting an unban.
       allow update: if isAdmin() 
                    || (isOwner(userId) && isNotBanned())
-                   || (isOwner(userId) && isOnlySettingUnbanRequestFlag());
+                   || (isOwner(userId) && isRequestingUnban());
       
-      // An owner can delete their own account (if not banned), or an admin can delete any account.
-      // For now, we favor soft-deletes managed by admins.
-      allow delete: if isAdmin();
+      // Disallow hard deletes. Soft deletes are handled via an 'update' setting 'isDeleted' to true.
+      allow delete: if false;
 
+      // -- User Subcollections --
 
-      // Quotes Subcollection
       match /quotes/{quoteId} {
         allow read, write: if (isOwner(userId) && isNotBanned()) || isAdmin();
       }
 
-      // Following subcollection: A user can manage their own list of people they are following.
-      // Read access is required for the backend to check for mutual follows.
+      // Any signed-in user can see who another user is following.
       match /following/{followingId} {
         allow read: if isSignedIn();
+        // A user can only manage their OWN following list.
         allow write: if isOwner(userId) && isNotBanned();
       }
 
-      // Followers subcollection: Any user can read followers list. A user can add/remove themselves from another's followers list.
+      // Any signed-in user can see who follows another user.
       match /followers/{followerId} {
         allow read: if isSignedIn();
+        // A user can add/remove themselves from ANOTHER user's followers list.
         allow create, delete: if isOwner(followerId) && isNotBanned();
-        allow update: if false;
+        allow update: if false; // Updates to follower documents are not allowed.
       }
     }
 
@@ -86,90 +84,69 @@ service cloud.firestore {
     }
 
     match /unbanRequests/{requestId} {
-       // A user can create a request if they are the owner of the request data
-       // AND they don't already have a pending request.
+      // A user can create a request if they are banned and don't already have a pending request.
       allow create: if isOwner(request.resource.data.userId) &&
                        get(/databases/$(database)/documents/users/$(request.resource.data.userId)).data.get('hasPendingUnbanRequest', false) == false;
       
-      // Admins can list, read, update, and delete any request.
+      // Admins can manage all requests.
       allow list, get, update, delete: if isAdmin();
     }
 
     match /groups/{groupId} {
-      // Helper functions for this resource
-      function isGroupMember(uid) {
-        return uid in resource.data.memberIds;
+      function isGroupMember() {
+        return request.auth.uid in resource.data.memberIds;
       }
-      function isGroupAdmin(uid) {
-        return uid == resource.data.adminId;
+      function isGroupAdmin() {
+        return request.auth.uid == resource.data.adminId;
       }
       function isCreatingGroup() {
         let uid = request.auth.uid;
         return uid == request.resource.data.adminId && uid in request.resource.data.memberIds;
       }
 
-      // Read a group doc if you are a member
-      allow read: if isGroupMember(request.auth.uid);
-      
-      // List groups (client must use 'array-contains' query)
-      allow list: if isSignedIn();
-
-      // Create a group if you are the admin and a member in the new doc
+      allow read: if isGroupMember();
+      allow list: if isSignedIn(); // Client must use 'array-contains' query for security.
       allow create: if isCreatingGroup();
-
-      // Update a group if you are the admin (for members, name etc)
-      // or if you are a member just updating the last message details.
-      allow update: if isGroupAdmin(request.auth.uid) || 
-                      (isGroupMember(request.auth.uid) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastMessage', 'lastMessageAt']));
-
-      // Only admins can delete groups.
-      allow delete: if isGroupAdmin(request.auth.uid);
+      allow update: if isGroupAdmin() || (isGroupMember() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastMessage', 'lastMessageAt']));
+      allow delete: if isGroupAdmin();
 
       match /messages/{messageId} {
-        // To read/list messages, you must be a member of the parent group doc.
         allow read, list: if get(/databases/$(database)/documents/groups/$(groupId)).data.memberIds.hasAny([request.auth.uid]);
-
-        // To create a message, you must be a group member and the sender.
         allow create: if get(/databases/$(database)/documents/groups/$(groupId)).data.memberIds.hasAny([request.auth.uid]) && request.resource.data.senderId == request.auth.uid;
-        
-        // Disallow editing/deleting messages for simplicity.
         allow update, delete: if false;
       }
     }
 
     match /privateChats/{chatId} {
-      // Helper to get the other participant's UID from the participants array
-      function otherParticipantId(participants) {
-        return participants[0] == request.auth.uid ? participants[1] : participants[0];
+      function isParticipant() {
+        return request.auth.uid in resource.data.participants;
       }
-
-      // Check for mutual follow
-      function isMutualFollow(userA, userB) {
-        return exists(/databases/$(database)/documents/users/$(userA)/following/$(userB)) &&
-               exists(/databases/$(database)/documents/users/$(userB)/following/$(userA));
+      function isCreatingParticipant() {
+        return request.auth.uid in request.resource.data.participants;
+      }
+      function otherParticipantId() {
+        return request.resource.data.participants.filter(p => p != request.auth.uid)[0];
+      }
+      function isMutualFollow() {
+        let currentUserId = request.auth.uid;
+        let otherUserId = otherParticipantId();
+        return exists(/databases/$(database)/documents/users/$(currentUserId)/following/$(otherUserId)) &&
+               exists(/databases/$(database)/documents/users/$(otherUserId)/following/$(currentUserId));
       }
       
-      // A user can create a chat if they are a participant AND they mutually follow the other person.
-      allow create: if isSignedIn()
-                    && request.auth.uid in request.resource.data.participants
+      allow create: if isCreatingParticipant()
                     && request.resource.data.participants.size() == 2
-                    && isMutualFollow(request.auth.uid, otherParticipantId(request.resource.data.participants));
+                    && isMutualFollow();
 
-      // A user can read, update, or delete a chat document if they are a participant.
-      allow read, update, delete: if isSignedIn() && request.auth.uid in resource.data.participants;
+      allow read, update, delete: if isParticipant();
 
-      // Messages subcollection
       match /messages/{messageId} {
-        // A user can read messages in a chat if they are a participant of that chat.
-        allow read: if isSignedIn() 
-                    && request.auth.uid in get(/databases/$(database)/documents/privateChats/$(chatId)).data.participants;
+        function isChatParticipant() {
+            return request.auth.uid in get(/databases/$(database)/documents/privateChats/$(chatId)).data.participants;
+        }
         
-        // A user can create a message if they are a participant and the sender.
-        allow create: if isSignedIn() 
-                      && request.auth.uid in get(/databases/$(database)/documents/privateChats/$(chatId)).data.participants
-                      && request.resource.data.senderId == request.auth.uid;
-        
-        // Disallow editing or deleting messages for simplicity.
+        allow read, list: if isChatParticipant();
+        allow create: if isChatParticipant() && request.resource.data.senderId == request.auth.uid;
         allow update, delete: if false;
       }
     }
