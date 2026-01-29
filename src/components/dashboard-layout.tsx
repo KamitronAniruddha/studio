@@ -12,6 +12,7 @@ import {
   User as UserIcon,
   Settings,
   Lightbulb,
+  Loader2,
 } from 'lucide-react';
 
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -37,17 +38,21 @@ import {
 } from '@/components/ui/sidebar';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 import { NeetProgressLogo } from './icons';
-import { useUser } from '@/contexts/user-context';
+import { useUser } from '@/firebase/auth/use-user';
 
 const userAvatar = PlaceHolderImages.find((img) => img.id === 'user-avatar');
 
 export function DashboardLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { user, logout } = useUser();
+  const { user, signOut, loading } = useUser({
+    redirectOn: 'logout',
+    redirectTo: '/login',
+  });
 
-  const handleLogout = () => {
-    logout();
+  const handleLogout = async () => {
+    await signOut();
+    router.push('/login');
   };
 
   const menuItems = [
@@ -58,6 +63,14 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
     { href: '/dashboard/recommendations', label: 'AI Coach', icon: Sparkles },
     { href: '/dashboard/motivation', label: 'Motivation', icon: Lightbulb },
   ];
+  
+  if (loading) {
+    return (
+      <div className="flex h-screen items-center justify-center">
+        <Loader2 className="h-16 w-16 animate-spin text-primary" />
+      </div>
+    );
+  }
 
   return (
     <SidebarProvider>
@@ -99,10 +112,10 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
               <button className="flex w-full items-center gap-3 rounded-md p-2 text-left text-sm transition-colors hover:bg-sidebar-accent">
                 <Avatar className="h-9 w-9">
                   {userAvatar && <AvatarImage src={userAvatar.imageUrl} alt="User Avatar" />}
-                  <AvatarFallback>{user?.name?.charAt(0) ?? 'U'}</AvatarFallback>
+                  <AvatarFallback>{user?.displayName?.charAt(0).toUpperCase() ?? 'U'}</AvatarFallback>
                 </Avatar>
                 <div className="flex flex-col truncate">
-                  <span className="font-semibold">{user?.name ?? 'Student'}</span>
+                  <span className="font-semibold">{user?.displayName ?? 'Student'}</span>
                   <span className="text-xs text-muted-foreground">Welcome</span>
                 </div>
               </button>

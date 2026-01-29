@@ -3,7 +3,7 @@
 import { createContext, useState, useCallback, useMemo, useEffect } from 'react';
 import { ALL_SUBJECTS } from '@/lib/neet-syllabus';
 import type { Subject } from '@/lib/types';
-import { useUser } from '@/contexts/user-context';
+import { useUser } from '@/firebase/auth/use-user';
 
 export interface ChapterProgress {
   completed: boolean;
@@ -37,13 +37,13 @@ interface ProgressContextType {
 export const ProgressContext = createContext<ProgressContextType | undefined>(undefined);
 
 export function ProgressProvider({ children }: { children: React.ReactNode }) {
-  const { user, isLoading: isUserLoading } = useUser();
+  const { user, loading: isUserLoading } = useUser();
   const [progress, setProgress] = useState<ProgressState>(getInitialState());
   const [isLoaded, setIsLoaded] = useState(false);
 
   const getStorageKey = useCallback(() => {
     if (!user) return null;
-    return `neet-progress-data-${user.id}`;
+    return `neet-progress-data-${user.uid}`;
   }, [user]);
 
   // Load progress from localStorage on initial mount, but only after user is loaded
@@ -53,7 +53,8 @@ export function ProgressProvider({ children }: { children: React.ReactNode }) {
     const storageKey = getStorageKey();
     if (!storageKey) {
         setIsLoaded(true);
-        return; // No user, so nothing to load
+        setProgress(getInitialState()); // Reset to initial if user logs out
+        return; 
     };
 
     try {

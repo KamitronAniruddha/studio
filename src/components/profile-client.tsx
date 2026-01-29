@@ -5,113 +5,14 @@ import { Button } from './ui/button';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from './ui/skeleton';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { useUser } from '@/contexts/user-context';
-import { useState, useEffect } from 'react';
-import { Label } from '@/components/ui/label';
-import { Input } from '@/components/ui/input';
+import { useUser } from '@/firebase/auth/use-user';
+import { Input } from './ui/input';
+import { Label } from './ui/label';
 
 export function ProfileClient() {
     const { toast } = useToast();
-    const { user, isLoading } = useUser();
-    const [loginCode, setLoginCode] = useState<{ code: string; expires: string } | null>(null);
-    const [isGenerating, setIsGenerating] = useState(false);
-    const [expiresIn, setExpiresIn] = useState('');
-    const [permanentCode, setPermanentCode] = useState('');
-    const [isSavingCode, setIsSavingCode] = useState(false);
-
-    useEffect(() => {
-        if (!loginCode) return;
-
-        const interval = setInterval(() => {
-            const now = new Date().getTime();
-            const expiry = new Date(loginCode.expires).getTime();
-            const distance = expiry - now;
-
-            if (distance < 0) {
-                clearInterval(interval);
-                setExpiresIn('Expired');
-                setLoginCode(null); // Clear the expired code
-                return;
-            }
-
-            const minutes = Math.floor((distance % (1000 * 60 * 60)) / (1000 * 60));
-            const seconds = Math.floor((distance % (1000 * 60)) / 1000);
-            setExpiresIn(`${minutes}m ${seconds}s`);
-        }, 1000);
-
-        return () => clearInterval(interval);
-    }, [loginCode]);
-
-
-    const handleGenerateCode = async () => {
-        setIsGenerating(true);
-        try {
-            const token = localStorage.getItem('token');
-            const res = await fetch('/api/auth/generate-code', {
-                method: 'POST',
-                headers: { 'Authorization': `Bearer ${token}` }
-            });
-            const data = await res.json();
-            if (!res.ok) {
-                throw new Error(data.error || 'Failed to generate code');
-            }
-            setLoginCode({ code: data.code, expires: data.expires });
-            toast({
-                title: 'Code Generated!',
-                description: 'This code will expire in 5 minutes.',
-            });
-        } catch (error: any) {
-            toast({
-                variant: 'destructive',
-                title: 'Error',
-                description: error.message || 'Could not generate a login code.',
-            });
-        } finally {
-            setIsGenerating(false);
-        }
-    };
+    const { user, loading: isLoading } = useUser();
     
-    const handleSetPermanentCode = async (e: React.FormEvent) => {
-        e.preventDefault();
-        if (!/^\d{6}$/.test(permanentCode)) {
-            toast({
-                variant: 'destructive',
-                title: 'Invalid Code',
-                description: 'Your permanent code must be exactly 6 digits.',
-            });
-            return;
-        }
-        setIsSavingCode(true);
-        try {
-            const token = localStorage.getItem('token');
-            const res = await fetch('/api/user/set-permanent-code', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Authorization': `Bearer ${token}`
-                },
-                body: JSON.stringify({ code: permanentCode }),
-            });
-            const data = await res.json();
-            if (!res.ok) {
-                throw new Error(data.error || 'Failed to set permanent code.');
-            }
-            toast({
-                title: 'Code Saved!',
-                description: 'Your new permanent login code is active.',
-            });
-            setPermanentCode('');
-        } catch (error: any) {
-            toast({
-                variant: 'destructive',
-                title: 'Error',
-                description: error.message || 'Could not save your permanent code.',
-            });
-        } finally {
-            setIsSavingCode(false);
-        }
-    };
-
     const handleFeatureDisabled = () => {
         toast({
             variant: 'destructive',
@@ -151,7 +52,7 @@ export function ProfileClient() {
                         <>
                             <div>
                                 <p className="text-sm font-medium text-muted-foreground">Name</p>
-                                <p className="text-lg font-semibold">{user.name}</p>
+                                <p className="text-lg font-semibold">{user.displayName}</p>
                             </div>
                             <div>
                                 <p className="text-sm font-medium text-muted-foreground">Email</p>
@@ -188,20 +89,12 @@ export function ProfileClient() {
                             Quick Login Code
                         </CardTitle>
                         <CardDescription>
-                            Generate a temporary code to log in on another device.
+                            Generate a temporary code to log in on another device. This feature is temporarily disabled.
                         </CardDescription>
                     </CardHeader>
                     <CardContent className="space-y-4 text-center">
-                        {loginCode ? (
-                            <div className="flex flex-col items-center gap-2 pt-4">
-                                <p className="text-4xl font-bold tracking-widest font-mono text-primary">{loginCode.code}</p>
-                                <p className="text-sm text-muted-foreground">Expires in: {expiresIn}</p>
-                            </div>
-                        ) : (
-                            <p className="text-muted-foreground pt-4">Click the button to generate a new code.</p>
-                        )}
-                        <Button onClick={handleGenerateCode} className="w-full" disabled={isGenerating}>
-                            {isGenerating && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                        <p className="text-muted-foreground pt-4">Click the button to generate a new code.</p>
+                        <Button onClick={handleFeatureDisabled} className="w-full" disabled>
                             Generate Code
                         </Button>
                     </CardContent>
@@ -213,11 +106,11 @@ export function ProfileClient() {
                             Permanent Login Code
                         </CardTitle>
                         <CardDescription>
-                            Set a 6-digit code for password-less login anytime.
+                            Set a 6-digit code for password-less login anytime. This feature is temporarily disabled.
                         </CardDescription>
                     </CardHeader>
                     <CardContent>
-                        <form onSubmit={handleSetPermanentCode} className="space-y-4">
+                        <form onSubmit={(e) => e.preventDefault()} className="space-y-4">
                             <div className="space-y-2">
                                 <Label htmlFor="permanent-code">Your 6-Digit Code</Label>
                                 <Input
@@ -225,15 +118,10 @@ export function ProfileClient() {
                                     type="text"
                                     maxLength={6}
                                     placeholder="123456"
-                                    value={permanentCode}
-                                    onChange={(e) => setPermanentCode(e.target.value.replace(/\D/g, ''))}
-                                    disabled={isSavingCode}
-                                    className="text-center text-lg tracking-widest font-mono h-12"
-                                    autoComplete="off"
+                                    disabled
                                 />
                             </div>
-                            <Button type="submit" className="w-full" disabled={isSavingCode || permanentCode.length !== 6}>
-                                {isSavingCode && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                            <Button type="submit" className="w-full" disabled>
                                 Save Permanent Code
                             </Button>
                         </form>

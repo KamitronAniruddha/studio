@@ -6,6 +6,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import * as z from 'zod';
 import { useState } from 'react';
+import { getAuth, createUserWithEmailAndPassword, updateProfile } from 'firebase/auth';
 
 import { Button } from '@/components/ui/button';
 import {
@@ -21,6 +22,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { NeetProgressLogo } from '@/components/icons';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2 } from 'lucide-react';
+import { useFirebaseApp } from '@/firebase/provider';
+
 
 const formSchema = z.object({
   name: z.string().min(1, { message: 'Name is required.' }),
@@ -32,6 +35,9 @@ export default function SignupForm() {
   const router = useRouter();
   const { toast } = useToast();
   const [isLoading, setIsLoading] = useState(false);
+  
+  const app = useFirebaseApp();
+  const auth = getAuth(app);
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
@@ -45,28 +51,17 @@ export default function SignupForm() {
   async function onSubmit(values: z.infer<typeof formSchema>) {
     setIsLoading(true);
     try {
-      const res = await fetch('/api/auth/signup', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(values),
+      const userCredential = await createUserWithEmailAndPassword(auth, values.email, values.password);
+      
+      await updateProfile(userCredential.user, {
+        displayName: values.name,
       });
 
-      const data = await res.json();
-
-      if (!res.ok) {
-        throw new Error(data.error || 'Sign-up failed');
-      }
-
-      if (data.token) {
-        localStorage.setItem('token', data.token);
-        toast({
-          title: 'Account Created!',
-          description: 'Redirecting to your dashboard...',
-        });
-        router.push('/dashboard');
-      } else {
-        throw new Error('Signup response did not include a token.');
-      }
+      toast({
+        title: 'Account Created!',
+        description: 'Redirecting to your dashboard...',
+      });
+      router.push('/dashboard');
 
     } catch (error: any) {
       toast({
