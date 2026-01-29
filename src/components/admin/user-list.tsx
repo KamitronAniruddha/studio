@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useFirestore } from '@/firebase/provider';
-import { collection, getDocs, query, orderBy, doc, updateDoc, Timestamp } from 'firebase/firestore';
+import { collection, query, orderBy, doc, updateDoc, Timestamp, onSnapshot } from 'firebase/firestore';
 import type { UserProfile } from '@/contexts/user-profile-context';
 import {
   Table,
@@ -38,27 +38,25 @@ export function UserList() {
     const [isBanning, setIsBanning] = useState(false);
 
     useEffect(() => {
-        const fetchUsers = async () => {
-            setLoading(true);
-            setError(null);
-            try {
-                const usersRef = collection(firestore, 'users');
-                const q = query(usersRef, orderBy('displayName'));
-                const querySnapshot = await getDocs(q);
-                const userList = querySnapshot.docs.map(doc => ({
-                    id: doc.id,
-                    ...doc.data(),
-                } as UserWithId));
-                setUsers(userList);
-            } catch (err: any) {
-                console.error("Error fetching users:", err);
-                setError("You don't have permission to view users. Check Firestore security rules.");
-            } finally {
-                setLoading(false);
-            }
-        };
+        setLoading(true);
+        const usersRef = collection(firestore, 'users');
+        const q = query(usersRef, orderBy('displayName'));
 
-        fetchUsers();
+        const unsubscribe = onSnapshot(q, (querySnapshot) => {
+            const userList = querySnapshot.docs.map(doc => ({
+                id: doc.id,
+                ...doc.data(),
+            } as UserWithId));
+            setUsers(userList);
+            setLoading(false);
+            setError(null);
+        }, (err: any) => {
+            console.error("Error fetching users:", err);
+            setError("You don't have permission to view users. Check Firestore security rules.");
+            setLoading(false);
+        });
+
+        return () => unsubscribe();
     }, [firestore]);
     
     const handleBanUser = async () => {
@@ -75,7 +73,7 @@ export function UserList() {
                 isBanned: true,
                 banExpiresAt: banExpiresAt,
             });
-            setUsers(users.map(u => u.id === banUser.id ? { ...u, isBanned: true, banExpiresAt: banExpiresAt } : u));
+            // No need to setUsers locally, onSnapshot will handle it.
             toast({ title: 'User Banned', description: `${banUser.displayName} has been banned for ${banDuration} hours.` });
         } catch (e: any) {
             toast({ variant: 'destructive', title: 'Error', description: `Failed to ban user: ${e.message}` });
@@ -92,7 +90,7 @@ export function UserList() {
                 isBanned: false,
                 banExpiresAt: null,
             });
-            setUsers(users.map(u => u.id === userToUnban.id ? { ...u, isBanned: false, banExpiresAt: null } : u));
+             // No need to setUsers locally, onSnapshot will handle it.
             toast({ title: 'User Unbanned', description: `${userToUnban.displayName} has been unbanned.` });
         } catch (e: any) {
             toast({ variant: 'destructive', title: 'Error', description: `Failed to unban user: ${e.message}` });
