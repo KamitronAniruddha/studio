@@ -38,14 +38,14 @@ export function ChapterTracker({ subject }: ChapterTrackerProps) {
         Array.from({ length: 12 }).map((_, i) => (
             <Skeleton key={i} className="h-48 w-full rounded-xl" />
         ))
-      ) : chapters.map((chapter, index) => (
+      ) : chapters.map((chapter) => (
         <Card
           key={chapter}
           className="flex flex-col justify-between p-5 transition-all duration-300 ease-in-out border-primary/10 hover:border-primary/30 hover:shadow-2xl hover:shadow-primary/10 hover:-translate-y-1 bg-card/50 backdrop-blur-sm data-[completed=true]:border-accent/50 data-[completed=true]:bg-accent/10"
           data-completed={subjectProgress[chapter]?.completed}
         >
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{subject.replace('-', ' ')} / Chapter {index + 1}</p>
+            <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{subject.replace('-', ' ')}</p>
             <h3 className="font-bold mt-1 text-xl text-foreground">{chapter}</h3>
           </div>
 
