@@ -1,9 +1,10 @@
+
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
 import { useFirestore } from '@/firebase/provider';
 import { useUserProfile, type UserProfile } from '@/contexts/user-profile-context';
-import { collection, query, orderBy, onSnapshot, addDoc, serverTimestamp, doc, getDoc, writeBatch } from 'firebase/firestore';
+import { collection, query, orderBy, onSnapshot, addDoc, serverTimestamp, doc, getDoc, setDoc, writeBatch } from 'firebase/firestore';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -82,11 +83,10 @@ export function PrivateChatInterface({ otherUserId }: { otherUserId: string }) {
             const chatDoc = await getDoc(chatDocRef);
 
             // If chat doesn't exist, create it first before adding a message.
-            // This ensures the security rules for message creation can verify the parent doc.
             if (!chatDoc.exists()) {
                 // Create the chat document with the first message details
                 await setDoc(chatDocRef, {
-                    members: [currentUserProfile.uid, otherUserId],
+                    participants: [currentUserProfile.uid, otherUserId],
                     lastMessage: text,
                     lastMessageAt: serverTimestamp(),
                 });

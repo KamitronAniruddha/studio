@@ -259,7 +259,7 @@
       "description": "Represents a private chat session between two users.",
       "type": "object",
       "properties": {
-        "members": {
+        "participants": {
           "type": "array",
           "description": "Array containing the UIDs of the two participants.",
           "items": { "type": "string" }
@@ -274,7 +274,7 @@
           "description": "Timestamp of the last message."
         }
       },
-      "required": ["members", "lastMessageAt"]
+      "required": ["participants", "lastMessageAt"]
     },
     "PrivateChatMessage": {
       "title": "Private Chat Message",
