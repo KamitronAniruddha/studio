@@ -12,9 +12,9 @@ import { useUserProfile } from '@/contexts/user-profile-context';
 
 const subjectDetails: Record<Subject, { name: string; icon: React.ElementType; color: string; href?: string }> = {
   physics: { name: 'Physics', icon: BookOpen, color: 'text-chart-1' },
-  'physical-chemistry': { name: 'Physical', icon: FlaskConical, color: 'text-chart-2' },
-  'organic-chemistry': { name: 'Organic', icon: Hexagon, color: 'text-chart-4' },
-  'inorganic-chemistry': { name: 'Inorganic', icon: Atom, color: 'text-chart-5' },
+  'physical-chemistry': { name: 'Physical', icon: FlaskConical, color: 'text-chart-2', href: '/dashboard/physical-chemistry' },
+  'organic-chemistry': { name: 'Organic', icon: Hexagon, color: 'text-chart-4', href: '/dashboard/organic-chemistry' },
+  'inorganic-chemistry': { name: 'Inorganic', icon: Atom, color: 'text-chart-5', href: '/dashboard/inorganic-chemistry' },
   biology: { name: 'Biology', icon: Dna, color: 'text-chart-3' },
   chemistry: { name: 'Chemistry', icon: FlaskConical, color: 'text-chart-2' },
   mathematics: { name: 'Mathematics', icon: Calculator, color: 'text-chart-4' },
@@ -35,7 +35,7 @@ export function SubjectProgressCard({ subject }: SubjectProgressCardProps) {
   let totalChapters = 0;
   let completedChapters = 0;
 
-  if (profile?.exam === 'NEET' && subject === 'chemistry') {
+  if (subject === 'chemistry') {
     const pcProgress = progress['physical-chemistry'];
     const ocProgress = progress['organic-chemistry'];
     const iocProgress = progress['inorganic-chemistry'];

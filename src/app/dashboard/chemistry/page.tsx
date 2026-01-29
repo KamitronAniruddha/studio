@@ -4,8 +4,6 @@
 import { SubjectProgressCard } from '@/components/subject-progress-card';
 import { useUserProfile } from '@/contexts/user-profile-context';
 import { Loader2 } from 'lucide-react';
-import { ChapterTracker } from '@/components/chapter-tracker';
-import type { Subject } from '@/lib/types';
 
 export default function ChemistryPage() {
   const { profile, loading } = useUserProfile();
@@ -18,23 +16,6 @@ export default function ChemistryPage() {
     );
   }
 
-  if (profile.exam === 'JEE') {
-    const subject: Subject = 'chemistry';
-    const subjectTitle = 'Chemistry';
-    return (
-      <div className="flex flex-col gap-6">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight">Syllabus Tracker - {subjectTitle}</h1>
-          <p className="text-muted-foreground">
-            Update your progress for each chapter to get accurate AI recommendations.
-          </p>
-        </div>
-        <ChapterTracker subject={subject} />
-      </div>
-    );
-  }
-
-  // For NEET, this page shows cards for the three chemistry sub-disciplines
   return (
     <div className="flex flex-col gap-8">
       <div>
