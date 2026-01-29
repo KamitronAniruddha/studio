@@ -4,6 +4,7 @@
 import { SubjectProgressCard } from '@/components/subject-progress-card';
 import { useUserProfile } from '@/contexts/user-profile-context';
 import { Loader2 } from 'lucide-react';
+import { DashboardQuote } from '@/components/dashboard-quote';
 
 export default function DashboardPage() {
   const { profile, loading } = useUserProfile();
@@ -34,11 +35,9 @@ export default function DashboardPage() {
       <div className={`grid gap-6 md:grid-cols-2 ${gridCols}`}>
         {subjects.map(subject => <SubjectProgressCard key={subject} subject={subject} />)}
       </div>
-      <div className="mt-4">
+      <div className="mt-4 text-center">
         <h2 className="text-2xl font-bold tracking-tight">Stay Focused, Stay Consistent.</h2>
-        <p className="text-muted-foreground">
-          Your dedication today is your success tomorrow. Keep tracking to see your progress soar.
-        </p>
+        <DashboardQuote />
       </div>
     </div>
   );

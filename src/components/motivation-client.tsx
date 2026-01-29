@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState, useTransition } from 'react';
+import { useState, useTransition, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Textarea } from '@/components/ui/textarea';
@@ -10,6 +10,8 @@ import { useToast } from '@/hooks/use-toast';
 import { generateQuoteAction } from '@/app/dashboard/motivation/actions';
 import { Skeleton } from './ui/skeleton';
 import { useUserProfile } from '@/contexts/user-profile-context';
+import { useFirestore } from '@/firebase/provider';
+import { collection, onSnapshot, addDoc, deleteDoc, doc, serverTimestamp, query, orderBy } from 'firebase/firestore';
 
 interface Quote {
     id: string;
@@ -21,12 +23,36 @@ interface Quote {
 export function MotivationClient() {
     const { toast } = useToast();
     const { profile, loading: profileLoading } = useUserProfile();
+    const firestore = useFirestore();
 
     const [aiQuote, setAiQuote] = useState<string | null>(null);
     const [newQuote, setNewQuote] = useState('');
     const [isGenerating, startGenerating] = useTransition();
     const [savedQuotes, setSavedQuotes] = useState<Quote[]>([]);
-    const [isLoadingQuotes, setIsLoadingQuotes] = useState(false); // For simulating loading state if needed in future
+    const [isLoadingQuotes, setIsLoadingQuotes] = useState(true);
+
+    useEffect(() => {
+        if (!profile) {
+            setIsLoadingQuotes(false);
+            return;
+        }
+
+        const quotesColRef = collection(firestore, 'users', profile.uid, 'quotes');
+        const q = query(quotesColRef, orderBy('createdAt', 'desc'));
+
+        const unsubscribe = onSnapshot(q, (snapshot) => {
+            const quotes = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Quote));
+            setSavedQuotes(quotes);
+            setIsLoadingQuotes(false);
+        }, (error) => {
+            console.error("Error fetching quotes:", error);
+            toast({ variant: 'destructive', title: 'Error', description: 'Could not load your saved quotes.' });
+            setIsLoadingQuotes(false);
+        });
+
+        return () => unsubscribe();
+    }, [profile, firestore, toast]);
+
 
     const handleGenerateQuote = () => {
         if (!profile?.exam) return;
@@ -41,29 +67,40 @@ export function MotivationClient() {
         });
     };
     
-    const handleSaveQuote = (text: string, isAi: boolean) => {
-        if (!text.trim()) return;
+    const handleSaveQuote = async (text: string, isAi: boolean) => {
+        if (!text.trim() || !profile) return;
 
-        const quoteData: Quote = {
-            id: new Date().toISOString(), // Use timestamp for unique key
-            text: text.trim(),
-            isAiGenerated: isAi,
-            createdAt: new Date(),
-        };
-        
-        setSavedQuotes(prev => [quoteData, ...prev]);
+        const quotesColRef = collection(firestore, 'users', profile.uid, 'quotes');
 
-        toast({ title: 'Quote Saved!', description: 'It has been added to your collection.' });
-        if (isAi) {
-            setAiQuote(null); // Clear the AI quote after saving
-        } else {
-            setNewQuote(''); // Clear the input field
+        try {
+            await addDoc(quotesColRef, {
+                text: text.trim(),
+                isAiGenerated: isAi,
+                createdAt: serverTimestamp(),
+            });
+
+            toast({ title: 'Quote Saved!', description: 'It has been added to your collection.' });
+            if (isAi) {
+                setAiQuote(null); // Clear the AI quote after saving
+            } else {
+                setNewQuote(''); // Clear the input field
+            }
+        } catch (error) {
+            console.error("Error saving quote:", error);
+            toast({ variant: 'destructive', title: 'Error', description: 'Could not save your quote.' });
         }
     };
 
-    const handleDeleteQuote = (quoteId: string) => {
-        setSavedQuotes(prev => prev.filter(q => q.id !== quoteId));
-        toast({ title: 'Quote Deleted', variant: 'destructive' });
+    const handleDeleteQuote = async (quoteId: string) => {
+        if (!profile) return;
+        const quoteDocRef = doc(firestore, 'users', profile.uid, 'quotes', quoteId);
+        try {
+            await deleteDoc(quoteDocRef);
+            toast({ title: 'Quote Deleted' });
+        } catch (error) {
+            console.error("Error deleting quote:", error);
+            toast({ variant: 'destructive', title: 'Error', description: 'Could not delete your quote.' });
+        }
     };
 
     return (
