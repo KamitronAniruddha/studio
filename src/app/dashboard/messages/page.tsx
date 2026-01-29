@@ -1,8 +1,7 @@
-
 'use client';
 import { useUserProfile } from "@/contexts/user-profile-context";
 import { useFirestore } from "@/firebase/provider";
-import { collection, onSnapshot, orderBy, query, where } from "firebase/firestore";
+import { collection, onSnapshot, query, where } from "firebase/firestore";
 import { useEffect, useState } from "react";
 import Link from 'next/link';
 import { Card, CardContent } from "@/components/ui/card";
@@ -37,12 +36,19 @@ export default function MessagesPage() {
         const groupsRef = collection(firestore, 'groups');
         const q = query(
             groupsRef,
-            where('memberIds', 'array-contains', currentUserProfile.uid),
-            orderBy('lastMessageAt', 'desc')
+            where('memberIds', 'array-contains', currentUserProfile.uid)
         );
 
         const unsubscribe = onSnapshot(q, (querySnapshot) => {
             const groupList = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Group));
+            
+            // Sort on the client-side to avoid needing a composite index
+            groupList.sort((a, b) => {
+                const dateA = a.lastMessageAt?.toDate()?.getTime() || 0;
+                const dateB = b.lastMessageAt?.toDate()?.getTime() || 0;
+                return dateB - dateA;
+            });
+
             setGroups(groupList);
             setLoading(false);
         }, (error) => {
