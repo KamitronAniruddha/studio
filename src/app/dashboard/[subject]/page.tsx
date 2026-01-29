@@ -4,9 +4,8 @@ import { use } from 'react';
 import { notFound } from 'next/navigation';
 import { ChapterTracker } from '@/components/chapter-tracker';
 import type { Subject } from '@/lib/types';
-import { ALL_NEET_SUBJECTS } from '@/lib/neet-syllabus';
-import { ALL_JEE_SUBJECTS } from '@/lib/jee-syllabus';
 import { useUserProfile } from '@/contexts/user-profile-context';
+import { useSyllabus } from '@/contexts/syllabus-context';
 import { Loader2 } from 'lucide-react';
 
 interface SubjectPageProps {
@@ -17,9 +16,12 @@ interface SubjectPageProps {
 
 export default function SubjectPage({ params }: SubjectPageProps) {
   const { subject } = use(params);
-  const { profile, loading } = useUserProfile();
+  const { profile, loading: profileLoading } = useUserProfile();
+  const { syllabuses, loading: syllabusLoading } = useSyllabus();
 
-  if (loading || !profile) {
+  const loading = profileLoading || syllabusLoading;
+
+  if (loading || !profile || !syllabuses) {
     return (
         <div className="flex h-96 items-center justify-center">
             <Loader2 className="h-12 w-12 animate-spin text-primary" />
@@ -27,7 +29,8 @@ export default function SubjectPage({ params }: SubjectPageProps) {
     );
   }
 
-  const validSubjects = profile.exam === 'JEE' ? Object.keys(ALL_JEE_SUBJECTS) : Object.keys(ALL_NEET_SUBJECTS);
+  const examSyllabus = syllabuses[profile.exam!];
+  const validSubjects = examSyllabus ? Object.keys(examSyllabus) : [];
 
   if (!validSubjects.includes(subject)) {
     notFound();
