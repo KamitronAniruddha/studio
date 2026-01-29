@@ -31,19 +31,32 @@ import * as z from 'zod';
 import { useState, useEffect } from 'react';
 import { updateProfile } from 'firebase/auth';
 import { useRouter } from 'next/navigation';
-import { useAuth } from '@/firebase/provider';
+import { useAuth, useFirestore } from '@/firebase/provider';
+import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
 
+interface UserProfile {
+    displayName: string;
+    email: string;
+    classLevel: number;
+    targetYear: number;
+}
 
 const profileFormSchema = z.object({
   displayName: z.string().min(1, { message: 'Name is required.' }),
+  classLevel: z.coerce.number().min(1, {message: "Class level is required."}),
+  targetYear: z.coerce.number().min(new Date().getFullYear(), {message: "Target year cannot be in the past."}),
 });
 
 
 export function ProfileClient() {
     const { toast } = useToast();
-    const { user, loading: isLoading } = useUser();
+    const { user, loading: isUserLoading } = useUser();
     const auth = useAuth();
+    const firestore = useFirestore();
     const router = useRouter();
+
+    const [profileData, setProfileData] = useState<UserProfile | null>(null);
+    const [isLoadingProfile, setIsLoadingProfile] = useState(true);
 
     const [isDialogOpen, setIsDialogOpen] = useState(false);
     const [isUpdating, setIsUpdating] = useState(false);
@@ -52,20 +65,52 @@ export function ProfileClient() {
         resolver: zodResolver(profileFormSchema),
         defaultValues: {
           displayName: '',
+          classLevel: 12,
+          targetYear: new Date().getFullYear() + 1,
         },
       });
-  
-    // Reset form when user data is available
+
     useEffect(() => {
-        if (user) {
-            form.reset({
-                displayName: user.displayName || '',
-            });
-        }
-    }, [user, form]);
+        if (!user) {
+            if (!isUserLoading) {
+                setIsLoadingProfile(false);
+            }
+            return;
+        };
+
+        const fetchProfile = async () => {
+            setIsLoadingProfile(true);
+            const docRef = doc(firestore, 'users', user.uid);
+            const docSnap = await getDoc(docRef);
+
+            if (docSnap.exists()) {
+                const data = docSnap.data() as UserProfile;
+                setProfileData(data);
+                form.reset({
+                    displayName: data.displayName || '',
+                    classLevel: data.classLevel || 12,
+                    targetYear: data.targetYear || new Date().getFullYear() + 1,
+                });
+            } else {
+                // Doc doesn't exist, create it with default values
+                const defaultProfile: UserProfile = {
+                    displayName: user.displayName || 'Student',
+                    email: user.email || '',
+                    classLevel: 12,
+                    targetYear: new Date().getFullYear() + 1,
+                };
+                await setDoc(docRef, { ...defaultProfile, createdAt: serverTimestamp() });
+                setProfileData(defaultProfile);
+                form.reset(defaultProfile);
+            }
+            setIsLoadingProfile(false);
+        };
+
+        fetchProfile();
+    }, [user, isUserLoading, firestore, form]);
   
     async function onSubmit(values: z.infer<typeof profileFormSchema>) {
-        if (!auth.currentUser) {
+        if (!auth.currentUser || !user) {
             toast({
                 variant: "destructive",
                 title: "Not Authenticated",
@@ -76,15 +121,30 @@ export function ProfileClient() {
 
         setIsUpdating(true);
         try {
-            await updateProfile(auth.currentUser, {
+            // Update auth profile (for display name)
+            if (auth.currentUser.displayName !== values.displayName) {
+                await updateProfile(auth.currentUser, {
+                    displayName: values.displayName,
+                });
+            }
+            
+            // Update firestore document
+            const userDocRef = doc(firestore, 'users', user.uid);
+            await setDoc(userDocRef, { 
                 displayName: values.displayName,
-            });
+                classLevel: values.classLevel,
+                targetYear: values.targetYear
+             }, { merge: true });
+            
+            // update local state
+            setProfileData(prev => ({...prev!, ...values}));
+
             toast({
                 title: "Profile Updated",
-                description: "Your name has been successfully updated.",
+                description: "Your details have been successfully updated.",
             });
             setIsDialogOpen(false);
-            router.refresh(); // Soft refresh to update UI with new user data
+            // No full router.refresh() needed as local state is updated
         } catch (error: any) {
             toast({
                 variant: "destructive",
@@ -103,6 +163,8 @@ export function ProfileClient() {
             description: 'This feature is not yet available.',
         });
     };
+    
+    const isLoading = isUserLoading || isLoadingProfile;
     
     return (
         <div className="grid gap-8 lg:grid-cols-2">
@@ -131,23 +193,23 @@ export function ProfileClient() {
                                 <Skeleton className="h-6 w-1/3" />
                             </div>
                         </div>
-                    ) : user ? (
+                    ) : profileData ? (
                         <>
                             <div>
                                 <p className="text-sm font-medium text-muted-foreground">Name</p>
-                                <p className="text-lg font-semibold">{user.displayName}</p>
+                                <p className="text-lg font-semibold">{profileData.displayName}</p>
                             </div>
                             <div>
                                 <p className="text-sm font-medium text-muted-foreground">Email</p>
-                                <p className="text-lg font-semibold">{user.email}</p>
+                                <p className="text-lg font-semibold">{profileData.email}</p>
                             </div>
                             <div>
                                 <p className="text-sm font-medium text-muted-foreground">Class Level</p>
-                                <p className="text-lg font-semibold">12</p>
+                                <p className="text-lg font-semibold">{profileData.classLevel}</p>
                             </div>
                             <div>
                                 <p className="text-sm font-medium text-muted-foreground">Target Year</p>
-                                <p className="text-lg font-semibold">{new Date().getFullYear() + 1}</p>
+                                <p className="text-lg font-semibold">{profileData.targetYear}</p>
                             </div>
                         </>
                     ) : (
@@ -158,9 +220,18 @@ export function ProfileClient() {
                    }
                 </CardContent>
                  <CardContent className="flex justify-end">
-                    <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+                    <Dialog open={isDialogOpen} onOpenChange={(open) => {
+                        if (open && profileData) {
+                            form.reset({
+                                displayName: profileData.displayName,
+                                classLevel: profileData.classLevel,
+                                targetYear: profileData.targetYear,
+                            });
+                        }
+                        setIsDialogOpen(open);
+                    }}>
                         <DialogTrigger asChild>
-                            <Button type="button" variant="outline">
+                            <Button type="button" variant="outline" disabled={!profileData}>
                                 <Edit className="mr-2 h-4 w-4" />
                                 Edit Profile
                             </Button>
@@ -173,19 +244,45 @@ export function ProfileClient() {
                                 </DialogDescription>
                             </DialogHeader>
                             <Form {...form}>
-                                <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8 pt-4">
+                                <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 pt-4">
                                     <FormField
-                                    control={form.control}
-                                    name="displayName"
-                                    render={({ field }) => (
-                                        <FormItem>
-                                            <FormLabel>Full Name</FormLabel>
-                                            <FormControl>
-                                                <Input placeholder="Your Name" {...field} disabled={isUpdating} />
-                                            </FormControl>
-                                            <FormMessage />
-                                        </FormItem>
-                                    )}
+                                        control={form.control}
+                                        name="displayName"
+                                        render={({ field }) => (
+                                            <FormItem>
+                                                <FormLabel>Full Name</FormLabel>
+                                                <FormControl>
+                                                    <Input placeholder="Your Name" {...field} disabled={isUpdating} />
+                                                </FormControl>
+                                                <FormMessage />
+                                            </FormItem>
+                                        )}
+                                    />
+                                     <FormField
+                                        control={form.control}
+                                        name="classLevel"
+                                        render={({ field }) => (
+                                            <FormItem>
+                                                <FormLabel>Class Level</FormLabel>
+                                                <FormControl>
+                                                    <Input type="number" placeholder="e.g. 12" {...field} disabled={isUpdating} />
+                                                </FormControl>
+                                                <FormMessage />
+                                            </FormItem>
+                                        )}
+                                    />
+                                     <FormField
+                                        control={form.control}
+                                        name="targetYear"
+                                        render={({ field }) => (
+                                            <FormItem>
+                                                <FormLabel>Target Year</FormLabel>
+                                                <FormControl>
+                                                    <Input type="number" placeholder="e.g. 2025" {...field} disabled={isUpdating} />
+                                                </FormControl>
+                                                <FormMessage />
+                                            </FormItem>
+                                        )}
                                     />
                                     <DialogFooter>
                                         <Button type="submit" disabled={isUpdating}>

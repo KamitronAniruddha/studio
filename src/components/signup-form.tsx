@@ -7,6 +7,7 @@ import { useForm } from 'react-hook-form';
 import * as z from 'zod';
 import { useState } from 'react';
 import { getAuth, createUserWithEmailAndPassword, updateProfile } from 'firebase/auth';
+import { doc, setDoc, serverTimestamp } from 'firebase/firestore';
 
 import { Button } from '@/components/ui/button';
 import {
@@ -22,7 +23,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { NeetProgressLogo } from '@/components/icons';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2 } from 'lucide-react';
-import { useFirebaseApp } from '@/firebase/provider';
+import { useFirebaseApp, useFirestore } from '@/firebase/provider';
 
 
 const formSchema = z.object({
@@ -38,6 +39,7 @@ export default function SignupForm() {
   
   const app = useFirebaseApp();
   const auth = getAuth(app);
+  const firestore = useFirestore();
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
@@ -53,9 +55,21 @@ export default function SignupForm() {
     try {
       const userCredential = await createUserWithEmailAndPassword(auth, values.email, values.password);
       
+      // Update Auth profile
       await updateProfile(userCredential.user, {
         displayName: values.name,
       });
+
+      // Create user document in Firestore
+      const userDocRef = doc(firestore, 'users', userCredential.user.uid);
+      await setDoc(userDocRef, {
+        displayName: values.name,
+        email: values.email,
+        classLevel: 12,
+        targetYear: new Date().getFullYear() + 1,
+        createdAt: serverTimestamp(),
+      });
+
 
       toast({
         title: 'Account Created!',
