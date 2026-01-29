@@ -8,7 +8,8 @@ service cloud.firestore {
     }
 
     function isAdmin() {
-      return request.auth != null && request.auth.token.role == 'admin';
+      // Check for the role in the user's Firestore document, not a custom claim.
+      return request.auth != null && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
     }
 
     function isSignedIn() {
