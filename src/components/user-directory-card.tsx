@@ -4,13 +4,56 @@ import { Card } from '@/components/ui/card';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import type { UserProfile } from '@/contexts/user-profile-context';
 import { Button } from '@/components/ui/button';
-import { UserPlus } from 'lucide-react';
+import { Check, Loader2, UserPlus } from 'lucide-react';
+import { useState } from 'react';
+import { useUserProfile } from '@/contexts/user-profile-context';
+import { useFirestore } from '@/firebase/provider';
+import { useToast } from '@/hooks/use-toast';
+import { doc, writeBatch, arrayUnion } from 'firebase/firestore';
 
 interface UserDirectoryCardProps {
     user: UserProfile;
 }
 
 export function UserDirectoryCard({ user }: UserDirectoryCardProps) {
+    const { profile: currentUserProfile } = useUserProfile();
+    const firestore = useFirestore();
+    const { toast } = useToast();
+    const [isUpdating, setIsUpdating] = useState(false);
+
+    const isFriend = currentUserProfile?.friends?.includes(user.uid);
+
+    const handleAddFriend = async () => {
+        if (!currentUserProfile) {
+            toast({ variant: 'destructive', title: 'You must be logged in to add friends.' });
+            return;
+        }
+
+        setIsUpdating(true);
+        try {
+            const batch = writeBatch(firestore);
+
+            // Add friend to current user's list
+            const currentUserRef = doc(firestore, 'users', currentUserProfile.uid);
+            batch.update(currentUserRef, {
+                friends: arrayUnion(user.uid)
+            });
+
+            // Add current user to the other user's friend list
+            const otherUserRef = doc(firestore, 'users', user.uid);
+            batch.update(otherUserRef, {
+                friends: arrayUnion(currentUserProfile.uid)
+            });
+
+            await batch.commit();
+            toast({ title: 'Friend Added!', description: `You and ${user.displayName} are now friends.` });
+
+        } catch (error: any) {
+            toast({ variant: 'destructive', title: 'Error', description: `Could not add friend: ${error.message}` });
+        } finally {
+            setIsUpdating(false);
+        }
+    };
 
     return (
         <Card className="flex flex-col items-center justify-center p-6 text-center transition-all duration-300 hover:shadow-xl hover:-translate-y-1 bg-card/50">
@@ -23,10 +66,21 @@ export function UserDirectoryCard({ user }: UserDirectoryCardProps) {
             <h3 className="text-lg font-semibold truncate w-full">{user.displayName}</h3>
             <p className="text-sm text-muted-foreground mb-4">{user.exam} &bull; {user.targetYear}</p>
             
-            <Button className="w-full" disabled>
-                <UserPlus className="mr-2 h-4 w-4" />
-                Add Friend
-            </Button>
+            {isFriend ? (
+                <Button className="w-full" disabled variant="secondary">
+                    <Check className="mr-2 h-4 w-4" />
+                    Friends
+                </Button>
+            ) : (
+                <Button className="w-full" onClick={handleAddFriend} disabled={isUpdating}>
+                    {isUpdating ? (
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    ) : (
+                        <UserPlus className="mr-2 h-4 w-4" />
+                    )}
+                    Add Friend
+                </Button>
+            )}
         </Card>
     );
 }
