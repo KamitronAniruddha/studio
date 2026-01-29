@@ -13,13 +13,11 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == userId;
     }
 
-    // This function can only be used for single-document reads/writes, not queries.
     function isAdmin() {
       return isSignedIn() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
     }
 
     function isNotBanned() {
-      // This check is for the requesting user.
       let userDoc = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
       let isBanned = userDoc.get('isBanned', false);
       let banExpiresAt = userDoc.get('banExpiresAt', null);
@@ -27,58 +25,30 @@ service cloud.firestore {
       return isBanned == false || (banExpiresAt != null && request.time > banExpiresAt);
     }
 
-    // Checks if the incoming write to a user document is only to set the unban request flag.
     function isOnlySettingUnbanRequestFlag() {
       return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hasPendingUnbanRequest'])
              && resource.data.get('hasPendingUnbanRequest', false) == false
              && request.resource.data.hasPendingUnbanRequest == true;
     }
 
-    function isAddingSelfToFriends() {
-      // The document being modified must have a 'friends' list in the incoming request.
-      if (!('friends' in request.resource.data) || !(request.resource.data.friends is list)) {
-        return false;
-      }
-      
-      // Only the 'friends' field is allowed to change.
-      if (!request.resource.data.diff(resource.data).affectedKeys().hasOnly(['friends'])) {
-        return false;
-      }
-    
-      // Determine the state of the friends list before the change.
-      let previousFriends = [];
-      if ('friends' in resource.data && resource.data.friends is list) {
-        previousFriends = resource.data.friends;
-      }
-    
-      // The new list must be exactly one larger than the old list.
-      if (request.resource.data.friends.size() != previousFriends.size() + 1) {
-        return false;
-      }
-    
-      // The UID of the user making the request must be in the new list,
-      // and it must NOT have been in the old list (ensuring it's a new addition).
-      return request.auth.uid in request.resource.data.friends
-             && !(request.auth.uid in previousFriends);
-    }
-
     // --- Collection Rules ---
 
     match /users/{userId} {
-      // Any signed-in user can read profiles.
-      // This allows the user directory to function.
       allow read: if isSignedIn();
-
-      // Admins can write to any profile.
-      // A user can write to their own profile if they are not banned.
-      // A banned user can write to their own profile ONLY to set the unban request flag.
-      // A non-banned user can add themselves to another user's friends list.
       allow write: if isAdmin() 
                    || (isOwner(userId) && isNotBanned())
-                   || (isOwner(userId) && isOnlySettingUnbanRequestFlag())
-                   || (isAddingSelfToFriends() && isNotBanned());
+                   || (isOwner(userId) && isOnlySettingUnbanRequestFlag());
 
-      // Subcollection for Quotes
+      // Connections Subcollection
+      match /connections/{connectionId} {
+        // Allow the two users involved in the connection to read it.
+        allow read: if isSignedIn() && (isOwner(userId) || isOwner(connectionId));
+        // Allow the two users involved to create or delete the connection documents.
+        // This enables a mutual connection to be made/broken in a single batch.
+        allow write: if isSignedIn() && (isOwner(userId) || isOwner(connectionId));
+      }
+
+      // Quotes Subcollection
       match /quotes/{quoteId} {
         allow read, write: if (isOwner(userId) && isNotBanned()) || isAdmin();
       }
@@ -94,32 +64,19 @@ service cloud.firestore {
     }
 
     match /unbanRequests/{requestId} {
-      // A user can create a request for themselves, if one isn't already pending.
       allow create: if isOwner(request.resource.data.userId) &&
                        get(/databases/$(database)/documents/users/$(request.resource.data.userId)).data.get('hasPendingUnbanRequest', false) == false;
-      
-      // An admin can read any request.
       allow get: if isAdmin();
-
-      // Only admins can list requests.
       allow list: if isAdmin();
-
-      // Only admins can update/delete requests.
       allow update, delete: if isAdmin();
     }
 
     match /chats/{chatId} {
-      // A user can read/write a chat if they are a participant.
-      // This rule also covers list queries with `array-contains`.
       allow read, write: if isSignedIn() && request.auth.uid in resource.data.userIds;
-      
-      // A user can create a chat if they are included in the initial participants.
       allow create: if isSignedIn() && request.auth.uid in request.resource.data.userIds;
 
       match /messages/{messageId} {
-        // A participant can read messages and create new ones.
         allow read, create: if isSignedIn() && request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.userIds;
-        // Messages are immutable once created.
         allow update, delete: if false;
       }
     }

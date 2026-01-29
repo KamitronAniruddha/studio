@@ -62,13 +62,6 @@
         "hasPendingUnbanRequest": {
           "type": "boolean",
           "description": "Flag indicating if the user has a pending unban request."
-        },
-        "friends": {
-            "type": "array",
-            "description": "An array of UIDs of the user's connections.",
-            "items": {
-                "type": "string"
-            }
         }
       },
       "required": [
@@ -76,6 +69,19 @@
         "email",
         "onboardingCompleted"
       ]
+    },
+    "Connection": {
+        "title": "Connection",
+        "description": "Represents a connection between two users.",
+        "type": "object",
+        "properties": {
+            "createdAt": {
+                "type": "string",
+                "format": "date-time",
+                "description": "Timestamp of when the connection was made."
+            }
+        },
+        "required": ["createdAt"]
     },
     "UserProgress": {
       "title": "User Progress",
@@ -230,6 +236,10 @@
         "$ref": "#/backend/entities/UserProfile"
       },
       "description": "User profile documents, where each document ID is the user's UID."
+    },
+    "/users/{userId}/connections/{connectionId}": {
+        "schema": { "$ref": "#/backend/entities/Connection" },
+        "description": "A subcollection representing connections to other users, where the document ID is the other user's UID."
     },
     "/users/{userId}/quotes/{quoteId}": {
       "schema": {

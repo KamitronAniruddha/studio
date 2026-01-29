@@ -10,50 +10,49 @@ import { useState } from 'react';
 import { useUserProfile } from '@/contexts/user-profile-context';
 import { useFirestore } from '@/firebase/provider';
 import { useToast } from '@/hooks/use-toast';
-import { doc, writeBatch, arrayUnion } from 'firebase/firestore';
+import { doc, writeBatch, serverTimestamp } from 'firebase/firestore';
 import { useRouter } from 'next/navigation';
 import { getChatId } from '@/lib/chat';
 
 interface UserDirectoryCardProps {
     user: UserProfile;
+    currentUserConnections: string[];
 }
 
-export function UserDirectoryCard({ user }: UserDirectoryCardProps) {
+export function UserDirectoryCard({ user, currentUserConnections }: UserDirectoryCardProps) {
     const { profile: currentUserProfile } = useUserProfile();
     const firestore = useFirestore();
     const { toast } = useToast();
     const router = useRouter();
     const [isUpdating, setIsUpdating] = useState(false);
 
-    const isFriend = currentUserProfile?.friends?.includes(user.uid);
+    const isConnected = currentUserConnections.includes(user.uid);
 
-    const handleAddFriend = async () => {
+    const handleConnect = async () => {
         if (!currentUserProfile) {
-            toast({ variant: 'destructive', title: 'You must be logged in to add friends.' });
+            toast({ variant: 'destructive', title: 'You must be logged in to add connections.' });
             return;
         }
 
         setIsUpdating(true);
         try {
             const batch = writeBatch(firestore);
+            const timestamp = serverTimestamp();
 
-            // Add friend to current user's list
-            const currentUserRef = doc(firestore, 'users', currentUserProfile.uid);
-            batch.update(currentUserRef, {
-                friends: arrayUnion(user.uid)
-            });
+            // Document in current user's subcollection
+            const currentUserConnRef = doc(firestore, 'users', currentUserProfile.uid, 'connections', user.uid);
+            batch.set(currentUserConnRef, { createdAt: timestamp });
 
-            // Add current user to the other user's friend list
-            const otherUserRef = doc(firestore, 'users', user.uid);
-            batch.update(otherUserRef, {
-                friends: arrayUnion(currentUserProfile.uid)
-            });
+            // Document in other user's subcollection
+            const otherUserConnRef = doc(firestore, 'users', user.uid, 'connections', currentUserProfile.uid);
+            batch.set(otherUserConnRef, { createdAt: timestamp });
 
             await batch.commit();
-            toast({ title: 'Friend Added!', description: `You and ${user.displayName} are now friends.` });
+
+            toast({ title: 'Connection Added!', description: `You and ${user.displayName} are now connected.` });
 
         } catch (error: any) {
-            toast({ variant: 'destructive', title: 'Error', description: `Could not add friend: ${error.message}` });
+            toast({ variant: 'destructive', title: 'Error', description: `Could not add connection: ${error.message}` });
         } finally {
             setIsUpdating(false);
         }
@@ -77,11 +76,11 @@ export function UserDirectoryCard({ user }: UserDirectoryCardProps) {
             <p className="text-sm text-muted-foreground mb-4">{user.exam} &bull; {user.targetYear}</p>
             
             <div className="w-full flex flex-col space-y-2">
-                {isFriend ? (
+                {isConnected ? (
                     <>
                         <Button className="w-full" disabled variant="secondary">
                             <Check className="mr-2 h-4 w-4" />
-                            Friends
+                            Connected
                         </Button>
                         <Button className="w-full" variant="outline" onClick={handleChat}>
                             <MessageSquare className="mr-2 h-4 w-4" />
@@ -89,13 +88,13 @@ export function UserDirectoryCard({ user }: UserDirectoryCardProps) {
                         </Button>
                     </>
                 ) : (
-                    <Button className="w-full" onClick={handleAddFriend} disabled={isUpdating}>
+                    <Button className="w-full" onClick={handleConnect} disabled={isUpdating}>
                         {isUpdating ? (
                             <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                         ) : (
                             <UserPlus className="mr-2 h-4 w-4" />
                         )}
-                        Add Friend
+                        Add Connection
                     </Button>
                 )}
             </div>

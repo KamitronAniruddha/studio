@@ -10,6 +10,7 @@ import { Loader2, AlertTriangle, Users } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { UserDirectoryCard } from '@/components/user-directory-card';
 import { Input } from '@/components/ui/input';
+import { useConnections } from '@/hooks/use-connections';
 
 export default function SocialPage() {
   const firestore = useFirestore();
@@ -18,6 +19,8 @@ export default function SocialPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
+  const { connections, loading: connectionsLoading } = useConnections();
+
 
   useEffect(() => {
     const fetchUsers = async () => {
@@ -50,6 +53,8 @@ export default function SocialPage() {
     user.email.toLowerCase().includes(searchTerm.toLowerCase())
   );
 
+  const pageLoading = loading || connectionsLoading;
+
   return (
     <div className="flex flex-col gap-6">
       <div>
@@ -69,7 +74,7 @@ export default function SocialPage() {
           />
       </div>
 
-      {loading && (
+      {pageLoading && (
         <div className="flex justify-center items-center py-16">
             <Loader2 className="h-12 w-12 animate-spin text-primary" />
         </div>
@@ -83,15 +88,19 @@ export default function SocialPage() {
         </Alert>
       )}
 
-      {!loading && !error && (
+      {!pageLoading && !error && (
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
             {filteredUsers.map(user => (
-                <UserDirectoryCard key={user.uid} user={user} />
+                <UserDirectoryCard 
+                    key={user.uid} 
+                    user={user} 
+                    currentUserConnections={connections}
+                />
             ))}
         </div>
       )}
 
-      {!loading && !error && filteredUsers.length === 0 && (
+      {!pageLoading && !error && filteredUsers.length === 0 && (
           <div className="text-center py-16 text-muted-foreground">
               <p>No users found matching your search.</p>
           </div>
