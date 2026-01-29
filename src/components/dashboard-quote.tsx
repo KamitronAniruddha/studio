@@ -5,7 +5,8 @@ import { useUserProfile } from '@/contexts/user-profile-context';
 import { useFirestore } from '@/firebase/provider';
 import { collection, onSnapshot, query } from 'firebase/firestore';
 import { generateQuoteAction } from '@/app/dashboard/motivation/actions';
-import { Loader2 } from 'lucide-react';
+import { Loader2, Zap } from 'lucide-react';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 
 interface Quote {
     id: string;
@@ -58,18 +59,26 @@ export function DashboardQuote() {
         return () => unsubscribe();
     }, [profile, profileLoading, firestore]);
 
-    if (loading) {
-        return (
-            <div className="flex items-center justify-center gap-2 text-muted-foreground mt-4">
-                <Loader2 className="h-4 w-4 animate-spin" />
-                <span>Fetching a dose of motivation...</span>
-            </div>
-        );
-    }
-    
     return (
-        <blockquote className="mt-4 text-lg italic text-muted-foreground">
-            &ldquo;{quote}&rdquo;
-        </blockquote>
+        <Card className="h-full flex flex-col justify-center bg-card/50 backdrop-blur-sm border-primary/10">
+            <CardHeader>
+                <CardTitle className="flex items-center gap-2 text-xl">
+                    <Zap className="h-6 w-6 text-primary" />
+                    <span>Dose of Motivation</span>
+                </CardTitle>
+            </CardHeader>
+            <CardContent>
+                {loading ? (
+                    <div className="flex items-center justify-center gap-2 text-muted-foreground h-16">
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                        <span>Fetching...</span>
+                    </div>
+                ) : (
+                    <blockquote className="text-lg italic text-muted-foreground border-l-4 border-primary pl-4">
+                        &ldquo;{quote}&rdquo;
+                    </blockquote>
+                )}
+            </CardContent>
+        </Card>
     );
 }

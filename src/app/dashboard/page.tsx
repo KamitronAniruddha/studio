@@ -1,10 +1,10 @@
-
 'use client';
 
 import { SubjectProgressCard } from '@/components/subject-progress-card';
 import { useUserProfile } from '@/contexts/user-profile-context';
 import { Loader2 } from 'lucide-react';
 import { DashboardQuote } from '@/components/dashboard-quote';
+import { ExamCountdownCard } from '@/components/exam-countdown-card';
 
 export default function DashboardPage() {
   const { profile, loading } = useUserProfile();
@@ -20,11 +20,9 @@ export default function DashboardPage() {
   const exam = profile.exam;
 
   const neetSubjects: ('physics' | 'chemistry' | 'biology')[] = ['physics', 'chemistry', 'biology'];
-  
   const jeeSubjects: ('physics' | 'chemistry' | 'mathematics')[] = ['physics', 'chemistry', 'mathematics'];
 
   const subjects = exam === 'JEE' ? jeeSubjects : neetSubjects;
-  const gridCols = 'lg:grid-cols-3';
 
   return (
     <div className="flex flex-col gap-8">
@@ -32,13 +30,18 @@ export default function DashboardPage() {
         <h1 className="text-4xl font-bold tracking-tight">Welcome, {profile.displayName}!</h1>
         <p className="text-muted-foreground mt-2">Here&apos;s a snapshot of your {exam} preparation.</p>
       </div>
-      <div className={`grid gap-6 md:grid-cols-2 ${gridCols}`}>
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {subjects.map(subject => <SubjectProgressCard key={subject} subject={subject} />)}
       </div>
-      <div className="mt-4 text-center">
-        <h2 className="text-2xl font-bold tracking-tight">Stay Focused, Stay Consistent.</h2>
-        <DashboardQuote />
+      
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div className="lg:col-span-2">
+            <DashboardQuote />
+        </div>
+        <ExamCountdownCard />
       </div>
+
     </div>
   );
 }
