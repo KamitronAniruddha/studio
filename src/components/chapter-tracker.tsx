@@ -2,7 +2,7 @@
 'use client';
 
 import { useProgress, type ChapterProgress } from '@/hooks/use-progress';
-import { getSyllabus } from '@/lib/neet-syllabus';
+import { useSyllabus } from '@/contexts/syllabus-context';
 import type { Subject } from '@/lib/types';
 import { Card } from '@/components/ui/card';
 import { Switch } from '@/components/ui/switch';
@@ -19,13 +19,20 @@ interface ChapterTrackerProps {
 export function ChapterTracker({ subject }: ChapterTrackerProps) {
   const { progress, updateProgress, isLoaded } = useProgress();
   const { profile, loading: profileLoading } = useUserProfile();
+  const { syllabuses, loading: syllabusLoading } = useSyllabus();
 
-  if (profileLoading || !profile?.exam) {
-    return <Skeleton className="h-48 w-full rounded-xl" />;
+  if (profileLoading || syllabusLoading || !profile?.exam || !syllabuses || !syllabuses[profile.exam]) {
+    return (
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+            {Array.from({ length: 12 }).map((_, i) => (
+                <Skeleton key={i} className="h-48 w-full rounded-xl" />
+            ))}
+        </div>
+    );
   }
   
-  const syllabus = getSyllabus(profile.exam);
-  const chapters = syllabus[subject] || [];
+  const examSyllabus = syllabuses[profile.exam];
+  const chapters = examSyllabus?.[subject]?.chapters || [];
   const subjectProgress = progress[subject];
 
   const handleUpdate = (chapter: string, values: Partial<ChapterProgress>) => {

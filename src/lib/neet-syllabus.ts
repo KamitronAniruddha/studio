@@ -125,7 +125,3 @@ export const ALL_SUBJECTS = {
     'NEET': ALL_NEET_SUBJECTS,
     'JEE': ALL_JEE_SUBJECTS
 }
-
-export function getSyllabus(exam: 'NEET' | 'JEE') {
-    return ALL_SUBJECTS[exam];
-}

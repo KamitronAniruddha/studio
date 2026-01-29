@@ -2,7 +2,7 @@
 'use client';
 
 import { createContext, useState, useCallback, useMemo, useEffect } from 'react';
-import { getSyllabus } from '@/lib/neet-syllabus';
+import { useSyllabus, type SyllabusData } from '@/contexts/syllabus-context';
 import type { Subject } from '@/lib/types';
 import { useUserProfile } from '@/contexts/user-profile-context';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
@@ -16,17 +16,25 @@ export interface ChapterProgress {
 
 export type ProgressState = Record<Subject, Record<string, ChapterProgress>>;
 
-const getInitialState = (exam: 'NEET' | 'JEE'): ProgressState => {
+const getInitialState = (exam: 'NEET' | 'JEE', syllabusData: SyllabusData | null): ProgressState => {
   const initialState = {} as ProgressState;
-  const syllabus = getSyllabus(exam);
-  for (const subject of Object.keys(syllabus) as Subject[]) {
-    initialState[subject] = {};
-    for (const chapter of syllabus[subject]) {
-      initialState[subject][chapter] = {
-        completed: false,
-        questions: 0,
-        confidence: 50,
-      };
+  if (!syllabusData) return initialState;
+
+  const examSyllabus = syllabusData[exam];
+  if (!examSyllabus) return initialState;
+  
+  for (const subjectKey of Object.keys(examSyllabus)) {
+    const subject = subjectKey as Subject;
+    const subjectData = examSyllabus[subject];
+    if(subjectData) {
+        initialState[subject] = {};
+        for (const chapter of subjectData.chapters) {
+          initialState[subject][chapter] = {
+            completed: false,
+            questions: 0,
+            confidence: 50,
+          };
+        }
     }
   }
   return initialState;
@@ -42,14 +50,15 @@ export const ProgressContext = createContext<ProgressContextType | undefined>(un
 
 export function ProgressProvider({ children }: { children: React.ReactNode }) {
   const { profile, loading: profileLoading } = useUserProfile();
+  const { syllabuses, loading: syllabusLoading } = useSyllabus();
   const firestore = useFirestore();
   const [progress, setProgress] = useState<ProgressState>({} as ProgressState);
   const [isLoaded, setIsLoaded] = useState(false);
 
   // Load progress from Firestore on mount
   useEffect(() => {
-    if (profileLoading || !profile || !profile.onboardingCompleted) {
-      if (!profileLoading) setIsLoaded(true);
+    if (profileLoading || syllabusLoading || !profile || !profile.onboardingCompleted || !syllabuses) {
+      if (!profileLoading && !syllabusLoading) setIsLoaded(true);
       return;
     };
 
@@ -60,9 +69,9 @@ export function ProgressProvider({ children }: { children: React.ReactNode }) {
       try {
         const docSnap = await getDoc(docRef);
         if (isMounted) {
+          const initialState = getInitialState(profile.exam!, syllabuses);
           if (docSnap.exists()) {
             const storedProgress = docSnap.data().progress;
-            const initialState = getInitialState(profile.exam!);
             // Merge with initial state to handle syllabus changes
             for (const subject of Object.keys(initialState) as Subject[]) {
               if (storedProgress[subject]) {
@@ -72,14 +81,13 @@ export function ProgressProvider({ children }: { children: React.ReactNode }) {
             setProgress(initialState);
           } else {
             // No progress doc, create one
-            const newProgress = getInitialState(profile.exam!);
-            await setDoc(docRef, { progress: newProgress });
-            setProgress(newProgress);
+            await setDoc(docRef, { progress: initialState });
+            setProgress(initialState);
           }
         }
       } catch (error) {
         console.error("Failed to load progress from Firestore", error);
-        if (isMounted) setProgress(getInitialState(profile.exam!));
+        if (isMounted && profile.exam) setProgress(getInitialState(profile.exam, syllabuses));
       } finally {
         if (isMounted) setIsLoaded(true);
       }
@@ -88,7 +96,7 @@ export function ProgressProvider({ children }: { children: React.ReactNode }) {
     fetchProgress();
     
     return () => { isMounted = false; };
-  }, [profile, profileLoading, firestore]);
+  }, [profile, profileLoading, firestore, syllabuses, syllabusLoading]);
 
   const updateProgress = useCallback((subject: Subject, chapter: string, values: Partial<ChapterProgress>) => {
     if (!profile) return;

@@ -6,6 +6,7 @@ import { useUserProfile } from '@/contexts/user-profile-context';
 import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
 import { Loader2 } from 'lucide-react';
+import { SyllabusProvider } from '@/contexts/syllabus-context';
 
 function DashboardAuthWrapper({ children }: { children: React.ReactNode }) {
   const { profile, loading } = useUserProfile();
@@ -26,9 +27,11 @@ function DashboardAuthWrapper({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <ProgressProvider>
-      <DashboardLayout>{children}</DashboardLayout>
-    </ProgressProvider>
+    <SyllabusProvider>
+      <ProgressProvider>
+        <DashboardLayout>{children}</DashboardLayout>
+      </ProgressProvider>
+    </SyllabusProvider>
   );
 }
 

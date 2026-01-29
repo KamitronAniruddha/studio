@@ -49,9 +49,9 @@ import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
 import { Avatar, AvatarFallback, AvatarImage } from './ui/avatar';
 import { useUserProfile } from '@/contexts/user-profile-context';
-import { getSyllabus } from '@/lib/neet-syllabus';
 import type { Subject } from '@/lib/types';
 import type { ProgressState } from '@/hooks/use-progress';
+import { useSyllabus, type SyllabusData } from '@/contexts/syllabus-context';
 
 
 const profileFormSchema = z.object({
@@ -69,11 +69,34 @@ const passwordFormSchema = z.object({
     path: ['confirmPassword'],
 });
 
+const getInitialStateForExam = (exam: 'NEET' | 'JEE', syllabusData: SyllabusData | null): ProgressState => {
+    const initialState = {} as ProgressState;
+    if (!syllabusData) return initialState;
+    const examSyllabus = syllabusData[exam];
+    if (!examSyllabus) return initialState;
+
+    for (const subjectKey of Object.keys(examSyllabus)) {
+        const subject = subjectKey as Subject;
+        const subjectData = examSyllabus[subject];
+        if (subjectData) {
+            initialState[subject] = {};
+            for (const chapter of subjectData.chapters) {
+                initialState[subject][chapter] = {
+                    completed: false,
+                    questions: 0,
+                    confidence: 50,
+                };
+            }
+        }
+    }
+    return initialState;
+};
 
 export function ProfileClient() {
     const { toast } = useToast();
     const { user: authUser } = useUser();
     const { profile, loading: isProfileLoading } = useUserProfile();
+    const { syllabuses, loading: syllabusLoading } = useSyllabus();
     const auth = useAuth();
     const firestore = useFirestore();
     const storage = useStorage();
@@ -279,25 +302,9 @@ export function ProfileClient() {
             setIsChangingPassword(false);
         }
     }
-
-    const getInitialStateForExam = (exam: 'NEET' | 'JEE'): ProgressState => {
-        const initialState = {} as ProgressState;
-        const syllabus = getSyllabus(exam);
-        for (const subject of Object.keys(syllabus) as Subject[]) {
-          initialState[subject] = {};
-          for (const chapter of syllabus[subject]) {
-            initialState[subject][chapter] = {
-              completed: false,
-              questions: 0,
-              confidence: 50,
-            };
-          }
-        }
-        return initialState;
-    };
     
     const handleSwitchExam = async () => {
-        if (!auth.currentUser || !profile) {
+        if (!auth.currentUser || !profile || !syllabuses) {
             toast({
                 variant: "destructive",
                 title: "Not Authenticated",
@@ -310,7 +317,7 @@ export function ProfileClient() {
         const newExam = profile.exam === 'NEET' ? 'JEE' : 'NEET';
     
         try {
-            const newProgress = getInitialStateForExam(newExam);
+            const newProgress = getInitialStateForExam(newExam, syllabuses);
             const userDocRef = doc(firestore, 'users', currentUser.uid);
             const progressDocRef = doc(firestore, 'userProgress', currentUser.uid);
     
@@ -337,7 +344,7 @@ export function ProfileClient() {
         }
     };
 
-    const isLoading = isProfileLoading;
+    const isLoading = isProfileLoading || syllabusLoading;
     
     return (
         <div className="grid gap-8 lg:grid-cols-2">
