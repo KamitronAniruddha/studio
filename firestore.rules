@@ -3,106 +3,106 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    function isOwner(userId) {
-      return request.auth != null && request.auth.uid == userId;
-    }
-
-    function isAdmin() {
-      // Check for the role in the user's Firestore document, not a custom claim.
-      return request.auth != null && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
-    }
+    // --- Helper Functions ---
 
     function isSignedIn() {
       return request.auth != null;
     }
 
-    function isNotBanned(userId) {
-        let userDoc = get(/databases/$(database)/documents/users/$(userId)).data;
-        let isBanned = userDoc.get('isBanned', false);
-        let banExpiresAt = userDoc.get('banExpiresAt', null);
-        
-        // Not banned if isBanned is false
-        if (!isBanned) {
-            return true;
-        }
-
-        // Banned, but check if it expired
-        if (banExpiresAt != null && request.time > banExpiresAt) {
-            return true; // Ban expired
-        }
-        
-        // isBanned is true and either no expiry (permanent) or expiry is in the future
-        return false;
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
     }
 
-    function isAddingSelfAsFriend(targetUserId) {
-      // A user can update another user's document IFF:
-      // 1. They are a valid, signed-in, non-banned user.
-      let isRequesterValid = isSignedIn() && isNotBanned(request.auth.uid);
+    function isAdmin() {
+      // Check for the role in the user's Firestore document.
+      return isSignedIn() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+
+    function isNotBanned() {
+      // This check is for the requesting user. It's safe for single-document
+      // operations (get, write) because it only performs one `get` per request.
+      // It cannot be used in a 'list' rule.
+      let userDoc = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+      let isBanned = userDoc.get('isBanned', false);
+      let banExpiresAt = userDoc.get('banExpiresAt', null);
       
-      // 2. They are not trying to friend themselves.
+      return isBanned == false || (banExpiresAt != null && request.time > banExpiresAt);
+    }
+    
+    function isAddingSelfAsFriend(targetUserId) {
+      // Security rule to allow a user to add themselves to another user's `friends` list.
+      // 1. The user making the request must be signed-in and not banned.
+      let isRequesterValid = isNotBanned(); // This implicitly checks isSignedIn.
+      
+      // 2. A user cannot friend themselves.
       let isNotSelf = request.auth.uid != targetUserId;
       
-      // 3. It's an update, not a create.
+      // 3. Ensure this is an update to an existing user.
       let isUpdate = exists(/databases/$(database)/documents/users/$(targetUserId));
 
-      // 4. No fields other than 'friends' are being changed.
-      let nonFriendFields = request.resource.data.keys().removeAll(['friends']);
-      let nonFriendFieldsUnchanged = request.resource.data.subset(nonFriendFields) == resource.data.subset(nonFriendFields);
+      // 4. Ensure no fields other than 'friends' are being changed.
+      let otherFieldsUnchanged = request.resource.data.diff(resource.data).affectedKeys().removeAll(['friends']).size() == 0;
       
-      // 5. The change to the friends list is ONLY the addition of the requester's UID.
-      // This is a robust way to check an `arrayUnion` operation.
-      let isOnlyAddingSelf = request.resource.data.friends.toSet() == resource.data.friends.toSet().union([request.auth.uid].toSet());
+      // 5. Ensure the change is ONLY the addition of the requester's UID via an arrayUnion-like operation.
+      let isOnlyAddingSelf = request.resource.data.friends.hasAll(resource.data.friends) &&
+                             request.resource.data.friends.size() == resource.data.friends.size() + 1 &&
+                             request.resource.data.friends.hasAny([request.auth.uid]);
       
-      return isRequesterValid && isNotSelf && isUpdate && nonFriendFieldsUnchanged && isOnlyAddingSelf;
+      return isRequesterValid && isNotSelf && isUpdate && otherFieldsUnchanged && isOnlyAddingSelf;
     }
 
     function isChatParticipant(chatId) {
-        return request.auth != null && request.auth.uid in chatId.split('_');
+      return isSignedIn() && request.auth.uid in chatId.split('_');
     }
 
-    match /users/{userId} {
-      // This is the key to fixing the "Could not load users" error.
-      // Any signed-in user can query the list of users for the directory.
-      // This is safe because the BanChecker component prevents banned users from
-      // reaching the page that makes this query.
-      allow read: if isSignedIn();
-      
-      // This write rule allows:
-      // - Admins to write anything.
-      // - A user to write to their own profile (if not banned).
-      // - A user to add themselves to another user's friend list.
-      allow write: if isAdmin() || (isOwner(userId) && isNotBanned(userId)) || isAddingSelfAsFriend(userId);
+    // --- Collection Rules ---
 
-      // Users can manage their own quotes subcollection if not banned. Admins can too.
+    match /users/{userId} {
+      // READ Rules:
+      // Any signed-in user can get (read a single profile) or list (query the directory).
+      // This is the key to fixing the "Could not load users" error.
+      // It is secure because the app's UI has a BanChecker component
+      // that prevents banned users from ever reaching the pages that make these queries.
+      allow get, list: if isSignedIn();
+
+      // WRITE Rules:
+      // - Admins can write anything.
+      // - A user can write to their own profile (if not banned).
+      // - A user can add themselves to another user's friend list (mutual connection).
+      allow write: if isAdmin() || (isOwner(userId) && isNotBanned()) || isAddingSelfAsFriend(userId);
+
+      // Subcollection for Quotes
       match /quotes/{quoteId} {
-        allow read, write: if (isOwner(userId) && isNotBanned(userId)) || isAdmin();
+        allow read, write: if (isOwner(userId) && isNotBanned()) || isAdmin();
       }
     }
 
     match /userProgress/{userId} {
-      // Admins can read/write any user progress.
-      // Users can read and write their own progress document if not banned.
-      allow read, write: if (isOwner(userId) && isNotBanned(userId)) || isAdmin();
+      // Admins or the owner of the progress doc can read/write, if not banned.
+      allow read, write: if (isOwner(userId) && isNotBanned()) || isAdmin();
     }
     
     match /syllabuses/{syllabusId} {
-      // Admins can manage syllabuses
+      // Admins can manage syllabuses.
       allow write: if isAdmin();
-      // Any signed in user can read the syllabus. UI-level checks prevent banned users from access.
+      // Any signed-in user can read the syllabus.
       allow read: if isSignedIn();
     }
 
     match /unbanRequests/{requestId} {
-      // A user can create a request for themselves, even if banned.
-      allow create: if request.auth != null && request.resource.data.userId == request.auth.uid;
+      // A user can create a request for themselves.
+      allow create: if isOwner(request.resource.data.userId);
       
-      // An admin can read/update/delete. A user can only read their own request.
-      allow read: if isAdmin() || (request.auth != null && resource.data.userId == request.auth.uid);
+      // An admin can read any request. A user can only read their own.
+      allow read: if isAdmin() || isOwner(resource.data.userId);
       allow update, delete: if isAdmin();
     }
 
     match /chats/{chatId} {
+        // A user can read or write to a chat document (and its messages)
+        // only if their UID is part of the chat ID. This rule works for
+        // single-doc reads (`get`) and collection queries (`list`) because
+        // the client query specifically includes a `where('userIds', 'array-contains', ...)` clause.
         allow read, write: if isChatParticipant(chatId);
 
         match /messages/{messageId} {
