@@ -7,6 +7,7 @@ import { Toaster } from '@/components/ui/toaster';
 import { FirebaseClientProvider } from '@/firebase/client-provider';
 import { UserProfileProvider, useUserProfile } from '@/contexts/user-profile-context';
 import { useEffect } from 'react';
+import { BanChecker } from '@/components/ban-checker';
 
 // export const metadata: Metadata = {
 //   title: 'NeetProgress',
@@ -50,7 +51,9 @@ export default function RootLayout({
         <FirebaseClientProvider>
             <UserProfileProvider>
               <ThemeApplicator>
-                {children}
+                <BanChecker>
+                  {children}
+                </BanChecker>
               </ThemeApplicator>
               <Toaster />
             </UserProfileProvider>

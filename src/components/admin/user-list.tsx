@@ -1,8 +1,9 @@
+
 'use client';
 
 import { useEffect, useState } from 'react';
 import { useFirestore } from '@/firebase/provider';
-import { collection, getDocs, query, orderBy } from 'firebase/firestore';
+import { collection, getDocs, query, orderBy, doc, updateDoc, Timestamp } from 'firebase/firestore';
 import type { UserProfile } from '@/contexts/user-profile-context';
 import {
   Table,
@@ -16,15 +17,26 @@ import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { AlertTriangle } from 'lucide-react';
+import { AlertTriangle, MoreHorizontal, Loader2 } from 'lucide-react';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { useToast } from '@/hooks/use-toast';
 
 type UserWithId = UserProfile & { id: string };
 
 export function UserList() {
     const firestore = useFirestore();
+    const { toast } = useToast();
     const [users, setUsers] = useState<UserWithId[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
+
+    const [banUser, setBanUser] = useState<UserWithId | null>(null);
+    const [banDuration, setBanDuration] = useState(24); // default hours
+    const [isBanning, setIsBanning] = useState(false);
 
     useEffect(() => {
         const fetchUsers = async () => {
@@ -49,6 +61,45 @@ export function UserList() {
 
         fetchUsers();
     }, [firestore]);
+    
+    const handleBanUser = async () => {
+        if (!banUser) return;
+        setIsBanning(true);
+    
+        const expires = new Date();
+        expires.setHours(expires.getHours() + banDuration);
+        const banExpiresAt = Timestamp.fromDate(expires);
+    
+        const userRef = doc(firestore, 'users', banUser.id);
+        try {
+            await updateDoc(userRef, {
+                isBanned: true,
+                banExpiresAt: banExpiresAt,
+            });
+            setUsers(users.map(u => u.id === banUser.id ? { ...u, isBanned: true, banExpiresAt: banExpiresAt } : u));
+            toast({ title: 'User Banned', description: `${banUser.displayName} has been banned for ${banDuration} hours.` });
+        } catch (e: any) {
+            toast({ variant: 'destructive', title: 'Error', description: `Failed to ban user: ${e.message}` });
+        } finally {
+            setIsBanning(false);
+            setBanUser(null);
+        }
+    };
+
+    const handleUnbanUser = async (userToUnban: UserWithId) => {
+        const userRef = doc(firestore, 'users', userToUnban.id);
+        try {
+            await updateDoc(userRef, {
+                isBanned: false,
+                banExpiresAt: null,
+            });
+            setUsers(users.map(u => u.id === userToUnban.id ? { ...u, isBanned: false, banExpiresAt: null } : u));
+            toast({ title: 'User Unbanned', description: `${userToUnban.displayName} has been unbanned.` });
+        } catch (e: any) {
+            toast({ variant: 'destructive', title: 'Error', description: `Failed to unban user: ${e.message}` });
+        }
+    };
+
 
     if (loading) {
         return (
@@ -84,7 +135,8 @@ export function UserList() {
                         <TableHead>Email</TableHead>
                         <TableHead>Exam</TableHead>
                         <TableHead>Status</TableHead>
-                        <TableHead className="text-right">Role</TableHead>
+                        <TableHead>Role</TableHead>
+                        <TableHead className="text-right">Actions</TableHead>
                     </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -106,15 +158,67 @@ export function UserList() {
                                 <Badge variant="outline">{user.exam || 'N/A'}</Badge>
                             </TableCell>
                             <TableCell>
-                                <Badge variant={user.onboardingCompleted ? 'secondary' : 'outline'}>
-                                    {user.onboardingCompleted ? 'Active' : 'Onboarding'}
-                                </Badge>
+                                {user.isBanned ? (
+                                    <Badge variant="destructive">Banned</Badge>
+                                ) : (
+                                    <Badge variant={user.onboardingCompleted ? 'secondary' : 'outline'}>
+                                        {user.onboardingCompleted ? 'Active' : 'Onboarding'}
+                                    </Badge>
+                                )}
                             </TableCell>
-                            <TableCell className="text-right">
+                            <TableCell>
                                 {user.role === 'admin' ? (
                                     <Badge>Admin</Badge>
                                 ) : (
                                     <span className="text-sm text-muted-foreground">User</span>
+                                )}
+                            </TableCell>
+                            <TableCell className="text-right">
+                                {user.role !== 'admin' && (
+                                     <Dialog open={!!banUser && banUser.id === user.id} onOpenChange={(open) => !open && setBanUser(null)}>
+                                        <DropdownMenu>
+                                            <DropdownMenuTrigger asChild>
+                                                <Button variant="ghost" className="h-8 w-8 p-0">
+                                                    <span className="sr-only">Open menu</span>
+                                                    <MoreHorizontal className="h-4 w-4" />
+                                                </Button>
+                                            </DropdownMenuTrigger>
+                                            <DropdownMenuContent align="end">
+                                                <DialogTrigger asChild>
+                                                     <DropdownMenuItem>Ban User</DropdownMenuItem>
+                                                </DialogTrigger>
+                                                {user.isBanned && <DropdownMenuItem onClick={() => handleUnbanUser(user)}>Unban User</DropdownMenuItem>}
+                                            </DropdownMenuContent>
+                                        </DropdownMenu>
+                                        <DialogContent>
+                                            <DialogHeader>
+                                                <DialogTitle>Ban {user?.displayName}</DialogTitle>
+                                                <DialogDescription>Set a duration for the ban in hours. The user will be logged out and unable to access the app.</DialogDescription>
+                                            </DialogHeader>
+                                            <div className="grid gap-4 py-4">
+                                                <div className="grid grid-cols-4 items-center gap-4">
+                                                    <Label htmlFor="duration" className="text-right">
+                                                        Duration (hours)
+                                                    </Label>
+                                                    <Input
+                                                        id="duration"
+                                                        type="number"
+                                                        value={banDuration}
+                                                        onChange={(e) => setBanDuration(Number(e.target.value))}
+                                                        className="col-span-3"
+                                                        min="1"
+                                                    />
+                                                </div>
+                                            </div>
+                                            <DialogFooter>
+                                                <Button variant="outline" onClick={() => setBanUser(null)}>Cancel</Button>
+                                                <Button onClick={handleBanUser} disabled={isBanning}>
+                                                    {isBanning && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                                                    Confirm Ban
+                                                </Button>
+                                            </DialogFooter>
+                                        </DialogContent>
+                                    </Dialog>
                                 )}
                             </TableCell>
                         </TableRow>

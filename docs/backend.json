@@ -49,6 +49,15 @@
           "type": "string",
           "enum": ["admin", "user"],
           "description": "The user's role in the application."
+        },
+        "isBanned": {
+          "type": "boolean",
+          "description": "Flag indicating if the user is banned."
+        },
+        "banExpiresAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The timestamp when the user's ban expires."
         }
       },
       "required": [

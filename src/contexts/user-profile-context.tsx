@@ -2,7 +2,7 @@
 'use client';
 
 import { createContext, useContext, useState, useEffect, useMemo } from 'react';
-import { doc, onSnapshot } from 'firebase/firestore';
+import { doc, onSnapshot, type Timestamp } from 'firebase/firestore';
 import { useAuth } from '@/firebase/provider';
 import { useUser } from '@/firebase/auth/use-user';
 import { getFirestore } from 'firebase/firestore';
@@ -18,6 +18,8 @@ export interface UserProfile {
   exam: 'NEET' | 'JEE' | null;
   onboardingCompleted: boolean;
   role?: 'admin' | 'user';
+  isBanned?: boolean;
+  banExpiresAt?: Timestamp | null;
 }
 
 interface UserProfileContextType {
@@ -60,6 +62,8 @@ export function UserProfileProvider({ children }: { children: React.ReactNode })
           exam: data.exam,
           onboardingCompleted: data.onboardingCompleted,
           role: data.role || 'user',
+          isBanned: data.isBanned ?? false,
+          banExpiresAt: data.banExpiresAt ?? null,
         });
       } else {
         setProfile(null);

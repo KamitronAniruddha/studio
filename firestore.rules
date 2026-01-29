@@ -16,28 +16,48 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    function isNotBanned(userId) {
+        let userDoc = get(/databases/$(database)/documents/users/$(userId)).data;
+        let isBanned = userDoc.get('isBanned', false);
+        let banExpiresAt = userDoc.get('banExpiresAt', null);
+        
+        // Not banned if isBanned is false
+        if (!isBanned) {
+            return true;
+        }
+
+        // Banned, but check if it expired
+        if (banExpiresAt != null && request.time > banExpiresAt) {
+            return true; // Ban expired
+        }
+        
+        // isBanned is true and either no expiry (permanent) or expiry is in the future
+        return false;
+    }
+
     match /users/{userId} {
       // Admins can read/write any user profile.
-      // Users can read and write to their own profile document.
-      allow read, write: if isOwner(userId) || isAdmin();
+      // Users can read their own profile to check ban status, but cannot write if banned.
+      allow read: if isOwner(userId) || isAdmin();
+      allow write: if isAdmin() || (isOwner(userId) && isNotBanned(userId));
 
-      // Users can manage their own quotes subcollection
+      // Users can manage their own quotes subcollection if not banned. Admins can too.
       match /quotes/{quoteId} {
-        allow read, write: if isOwner(userId);
+        allow read, write: if (isOwner(userId) && isNotBanned(userId)) || isAdmin();
       }
     }
 
     match /userProgress/{userId} {
       // Admins can read/write any user progress.
-      // Users can read and write their own progress document.
-      allow read, write: if isOwner(userId) || isAdmin();
+      // Users can read and write their own progress document if not banned.
+      allow read, write: if (isOwner(userId) && isNotBanned(userId)) || isAdmin();
     }
     
     match /syllabuses/{syllabusId} {
       // Admins can manage syllabuses
       allow write: if isAdmin();
-      // Any signed in user can read the syllabus
-      allow read: if isSignedIn();
+      // Any signed in user can read the syllabus if not banned.
+      allow read: if isSignedIn() && isNotBanned(request.auth.uid);
     }
   }
 }
