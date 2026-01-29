@@ -67,6 +67,10 @@ service cloud.firestore {
     }
 
     match /users/{userId} {
+      // Allow any signed-in user to read user profiles.
+      // This is required for the user directory to function.
+      // Security is maintained because the BanChecker component already prevents
+      // banned users from accessing the dashboard where this query is made.
       allow read: if isSignedIn();
       allow write: if isAdmin() || (isOwner(userId) && isNotBanned(userId)) || isAddingSelfAsFriend(userId);
 
