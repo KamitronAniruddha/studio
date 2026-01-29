@@ -68,7 +68,7 @@ export default function SignupForm() {
         email: string;
         onboardingCompleted: boolean;
         createdAt: any;
-        role?: 'admin' | 'user';
+        role: 'admin' | 'user';
         isBanned: boolean;
         isDeleted: boolean;
       } = {
@@ -78,6 +78,7 @@ export default function SignupForm() {
         createdAt: serverTimestamp(),
         isBanned: false,
         isDeleted: false,
+        role: 'user', // Default role to 'user'
       };
 
       if (values.email === 'aniruddha@tracker.app') {
