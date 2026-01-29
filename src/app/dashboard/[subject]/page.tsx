@@ -1,25 +1,20 @@
 'use client';
-import { notFound } from 'next/navigation';
+import { notFound, useParams } from 'next/navigation';
 import { ChapterTracker } from '@/components/chapter-tracker';
 import type { Subject } from '@/lib/types';
 import { useUserProfile } from '@/contexts/user-profile-context';
 import { useSyllabus } from '@/contexts/syllabus-context';
 import { Loader2 } from 'lucide-react';
 
-interface SubjectPageProps {
-  params: {
-    subject: string;
-  };
-}
-
-export default function SubjectPage({ params }: SubjectPageProps) {
-  const { subject } = params;
+export default function SubjectPage() {
+  const params = useParams();
+  const subject = params.subject as string;
   const { profile, loading: profileLoading } = useUserProfile();
   const { syllabuses, loading: syllabusLoading } = useSyllabus();
 
   const loading = profileLoading || syllabusLoading;
 
-  if (loading || !profile || !syllabuses) {
+  if (loading || !profile || !syllabuses || !subject) {
     return (
         <div className="flex h-96 items-center justify-center">
             <Loader2 className="h-12 w-12 animate-spin text-primary" />
