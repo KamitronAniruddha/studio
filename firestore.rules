@@ -11,7 +11,7 @@ service cloud.firestore {
     // Admin check MUST rely on custom claims.
     function isAdmin() {
       // In production, you would set this claim using a Cloud Function
-      // after verifying a user's role. This is NOT secure for production.
+      // after verifying a user's role.
       return isSignedIn() && request.auth.token.admin == true;
     }
     
@@ -27,8 +27,9 @@ service cloud.firestore {
 
       // GET: Owners can read their own doc. Admins can read any doc.
       // Other signed-in users can read non-deleted profiles.
-      // isOwner() check MUST come first to handle non-existent docs on signup.
-      allow get: if isOwner(userId) || isAdmin() || (isSignedIn() && resource.data.isDeleted == false);
+      // The isOwner check MUST come first to handle reads on a non-existent document during signup.
+      // The .get() method safely handles cases where the 'isDeleted' field might not exist on a document.
+      allow get: if isOwner(userId) || isAdmin() || (isSignedIn() && resource.data.get('isDeleted', false) == false);
 
       // LIST: Admins can list all users. Any signed-in user can list users.
       // Client queries MUST enforce filtering `isDeleted == false` for non-admins.
@@ -36,7 +37,7 @@ service cloud.firestore {
 
       // UPDATE: Admins can update any doc. Owners can update their own doc
       // unless it is soft-deleted.
-      allow update: if (isAdmin() || isOwner(userId)) && resource.data.isDeleted == false;
+      allow update: if (isAdmin() || isOwner(userId)) && resource.data.get('isDeleted', false) == false;
       
       // DELETE: Disallow hard deletes. Soft deletes are handled via an 'update'.
       allow delete: if false;
