@@ -34,11 +34,20 @@ service cloud.firestore {
     }
 
     function isAddingSelfToFriends() {
-      let friendsDiff = request.resource.data.friends.diff(resource.data.friends);
+      // Gracefully handle cases where the friends list doesn't exist yet.
+      let previousFriends = resource.data.get('friends', []);
+
+      // Ensure the previous 'friends' field, if it exists, was a list.
+      if ('friends' in resource.data && !(resource.data.friends is list)) {
+        return false;
+      }
+      
+      let friendsDiff = request.resource.data.friends.diff(previousFriends);
+      
       return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['friends'])
-             && friendsDiff.added().size() == 1
-             && friendsDiff.added()[0] == request.auth.uid
-             && friendsDiff.removed().size() == 0;
+            && friendsDiff.added().size() == 1
+            && friendsDiff.added()[0] == request.auth.uid
+            && friendsDiff.removed().size() == 0;
     }
 
     // --- Collection Rules ---
