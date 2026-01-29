@@ -1,7 +1,12 @@
+
+'use client';
 import { notFound } from 'next/navigation';
 import { ChapterTracker } from '@/components/chapter-tracker';
 import type { Subject } from '@/lib/types';
-import { ALL_SUBJECTS } from '@/lib/neet-syllabus';
+import { ALL_NEET_SUBJECTS } from '@/lib/neet-syllabus';
+import { ALL_JEE_SUBJECTS } from '@/lib/jee-syllabus';
+import { useUserProfile } from '@/contexts/user-profile-context';
+import { Loader2 } from 'lucide-react';
 
 interface SubjectPageProps {
   params: {
@@ -9,26 +14,21 @@ interface SubjectPageProps {
   };
 }
 
-const isValidSubject = (subject: string): subject is Subject => {
-  return (
-    subject === 'physics' ||
-    subject === 'physical-chemistry' ||
-    subject === 'organic-chemistry' ||
-    subject === 'inorganic-chemistry' ||
-    subject === 'biology'
-  );
-};
-
-export async function generateStaticParams() {
-  return Object.keys(ALL_SUBJECTS).map((subject) => ({
-    subject: subject,
-  }));
-}
-
 export default function SubjectPage({ params }: SubjectPageProps) {
   const { subject } = params;
+  const { profile, loading } = useUserProfile();
 
-  if (!isValidSubject(subject)) {
+  if (loading || !profile) {
+    return (
+        <div className="flex h-96 items-center justify-center">
+            <Loader2 className="h-12 w-12 animate-spin text-primary" />
+        </div>
+    );
+  }
+
+  const validSubjects = profile.exam === 'JEE' ? Object.keys(ALL_JEE_SUBJECTS) : Object.keys(ALL_NEET_SUBJECTS);
+
+  if (!validSubjects.includes(subject)) {
     notFound();
   }
 
@@ -45,7 +45,7 @@ export default function SubjectPage({ params }: SubjectPageProps) {
           Update your progress for each chapter to get accurate AI recommendations.
         </p>
       </div>
-      <ChapterTracker subject={subject} />
+      <ChapterTracker subject={subject as Subject} />
     </div>
   );
 }

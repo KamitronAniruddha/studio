@@ -1,6 +1,7 @@
+
 'use client';
 
-import { KeySquare, Edit, Loader2, ShieldCheck, Camera } from 'lucide-react';
+import { KeySquare, Edit, Loader2, ShieldCheck, Camera, BookCopy } from 'lucide-react';
 import { Button } from './ui/button';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from './ui/skeleton';
@@ -29,21 +30,14 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import * as z from 'zod';
 import { useState, useEffect, useRef } from 'react';
-import { updateProfile } from 'firebase/auth';
+import { updateProfile as updateAuthProfile } from 'firebase/auth';
 import { useRouter } from 'next/navigation';
 import { useAuth, useFirestore, useStorage } from '@/firebase/provider';
-import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
+import { doc, setDoc } from 'firebase/firestore';
 import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
 import { Avatar, AvatarFallback, AvatarImage } from './ui/avatar';
-
-interface UserProfile {
-    displayName: string;
-    email: string;
-    classLevel: string;
-    targetYear: number;
-    photoURL: string | null;
-}
+import { useUserProfile } from '@/contexts/user-profile-context';
 
 const profileFormSchema = z.object({
   displayName: z.string().min(1, { message: 'Name is required.' }),
@@ -54,14 +48,12 @@ const profileFormSchema = z.object({
 
 export function ProfileClient() {
     const { toast } = useToast();
-    const { user, loading: isUserLoading } = useUser();
+    const { user: authUser } = useUser();
+    const { profile, loading: isProfileLoading } = useUserProfile();
     const auth = useAuth();
     const firestore = useFirestore();
     const storage = useStorage();
     const router = useRouter();
-
-    const [profileData, setProfileData] = useState<UserProfile | null>(null);
-    const [isLoadingProfile, setIsLoadingProfile] = useState(true);
 
     const [isDialogOpen, setIsDialogOpen] = useState(false);
     const [isUpdating, setIsUpdating] = useState(false);
@@ -82,62 +74,14 @@ export function ProfileClient() {
       });
 
     useEffect(() => {
-        if (!user) {
-            if (!isUserLoading) {
-                setIsLoadingProfile(false);
-            }
-            return;
-        };
-
-        const fetchProfile = async () => {
-            setIsLoadingProfile(true);
-            if (!user) return;
-            const docRef = doc(firestore, 'users', user.uid);
-            const docSnap = await getDoc(docRef);
-
-            if (docSnap.exists()) {
-                const data = docSnap.data();
-                const profile: UserProfile = {
-                    displayName: user.displayName || 'Student',
-                    email: user.email || '',
-                    photoURL: user.photoURL || null,
-                    classLevel: String(data.classLevel || '12'),
-                    targetYear: data.targetYear || new Date().getFullYear() + 1
-                };
-                setProfileData(profile);
-                form.reset({
-                    displayName: profile.displayName,
-                    classLevel: profile.classLevel,
-                    targetYear: profile.targetYear,
-                });
-            } else {
-                // Doc doesn't exist, create it with default values
-                const defaultProfile: UserProfile = {
-                    displayName: user.displayName || 'Student',
-                    email: user.email || '',
-                    photoURL: user.photoURL || null,
-                    classLevel: '12',
-                    targetYear: new Date().getFullYear() + 1,
-                };
-                await setDoc(docRef, { 
-                    displayName: defaultProfile.displayName,
-                    email: defaultProfile.email,
-                    classLevel: defaultProfile.classLevel,
-                    targetYear: defaultProfile.targetYear,
-                    createdAt: serverTimestamp() 
-                });
-                setProfileData(defaultProfile);
-                form.reset({
-                    displayName: defaultProfile.displayName,
-                    classLevel: defaultProfile.classLevel,
-                    targetYear: defaultProfile.targetYear,
-                });
-            }
-            setIsLoadingProfile(false);
-        };
-
-        fetchProfile();
-    }, [user, isUserLoading, firestore, form]);
+        if (profile) {
+            form.reset({
+                displayName: profile.displayName,
+                classLevel: profile.classLevel,
+                targetYear: profile.targetYear,
+            });
+        }
+    }, [profile, form]);
   
     async function onSubmit(values: z.infer<typeof profileFormSchema>) {
         if (!auth.currentUser) {
@@ -154,7 +98,7 @@ export function ProfileClient() {
         try {
             // Update auth profile (for display name)
             if (currentUser.displayName !== values.displayName) {
-                await updateProfile(currentUser, {
+                await updateAuthProfile(currentUser, {
                     displayName: values.displayName,
                 });
             }
@@ -168,9 +112,6 @@ export function ProfileClient() {
              }, { merge: true });
             
             await currentUser.reload();
-            
-            // update local state
-            setProfileData(prev => prev ? ({...prev, ...values}) : null);
             
             router.refresh();
 
@@ -217,14 +158,12 @@ export function ProfileClient() {
             const uploadResult = await uploadBytes(storageRef, file);
             const photoURL = await getDownloadURL(uploadResult.ref);
     
-            await updateProfile(currentUser, { photoURL });
+            await updateAuthProfile(currentUser, { photoURL });
     
             const userDocRef = doc(firestore, 'users', currentUser.uid);
             await setDoc(userDocRef, { photoURL }, { merge: true });
     
             await currentUser.reload();
-    
-            setProfileData(prev => prev ? { ...prev, photoURL } : null);
             
             router.refresh();
     
@@ -243,7 +182,7 @@ export function ProfileClient() {
         }
     };
 
-    const isLoading = isUserLoading || isLoadingProfile;
+    const isLoading = isProfileLoading;
     
     return (
         <div className="grid gap-8 lg:grid-cols-2">
@@ -275,14 +214,14 @@ export function ProfileClient() {
                                 <Skeleton className="h-6 w-1/3" />
                             </div>
                         </div>
-                    ) : profileData ? (
+                    ) : profile ? (
                         <>
                             <div className="flex justify-center py-4">
                                 <div className="relative">
                                     <Avatar className="h-24 w-24 border-4 border-primary/20">
-                                        <AvatarImage src={profileData.photoURL ?? undefined} alt={profileData.displayName} />
+                                        <AvatarImage src={profile.photoURL ?? undefined} alt={profile.displayName} />
                                         <AvatarFallback className="text-3xl">
-                                            {profileData.displayName?.charAt(0).toUpperCase() ?? 'U'}
+                                            {profile.displayName?.charAt(0).toUpperCase() ?? 'U'}
                                         </AvatarFallback>
                                     </Avatar>
                                     <input
@@ -307,19 +246,23 @@ export function ProfileClient() {
                             </div>
                             <div>
                                 <p className="text-sm font-medium text-muted-foreground">Name</p>
-                                <p className="text-lg font-semibold">{profileData.displayName}</p>
+                                <p className="text-lg font-semibold">{profile.displayName}</p>
                             </div>
                             <div>
                                 <p className="text-sm font-medium text-muted-foreground">Email</p>
-                                <p className="text-lg font-semibold">{profileData.email}</p>
+                                <p className="text-lg font-semibold">{profile.email}</p>
+                            </div>
+                            <div>
+                                <p className="text-sm font-medium text-muted-foreground">Exam</p>
+                                <p className="text-lg font-semibold">{profile.exam}</p>
                             </div>
                             <div>
                                 <p className="text-sm font-medium text-muted-foreground">Class Level</p>
-                                <p className="text-lg font-semibold">{profileData.classLevel}</p>
+                                <p className="text-lg font-semibold">{profile.classLevel}</p>
                             </div>
                             <div>
                                 <p className="text-sm font-medium text-muted-foreground">Target Year</p>
-                                <p className="text-lg font-semibold">{profileData.targetYear}</p>
+                                <p className="text-lg font-semibold">{profile.targetYear}</p>
                             </div>
                         </>
                     ) : (
@@ -330,18 +273,9 @@ export function ProfileClient() {
                    }
                 </CardContent>
                  <CardContent className="flex justify-end">
-                    <Dialog open={isDialogOpen} onOpenChange={(open) => {
-                        if (open && profileData) {
-                            form.reset({
-                                displayName: profileData.displayName,
-                                classLevel: profileData.classLevel,
-                                targetYear: profileData.targetYear,
-                            });
-                        }
-                        setIsDialogOpen(open);
-                    }}>
+                    <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
                         <DialogTrigger asChild>
-                            <Button type="button" variant="outline" disabled={!profileData}>
+                            <Button type="button" variant="outline" disabled={!profile}>
                                 <Edit className="mr-2 h-4 w-4" />
                                 Edit Profile
                             </Button>
@@ -381,8 +315,8 @@ export function ProfileClient() {
                                                     </SelectTrigger>
                                                     </FormControl>
                                                     <SelectContent>
-                                                        <SelectItem value="11">11</SelectItem>
-                                                        <SelectItem value="12">12</SelectItem>
+                                                        <SelectItem value="11">11th Grade</SelectItem>
+                                                        <SelectItem value="12">12th Grade</SelectItem>
                                                         <SelectItem value="Dropper">Dropper</SelectItem>
                                                     </SelectContent>
                                                 </Select>
@@ -427,20 +361,19 @@ export function ProfileClient() {
                  </CardContent>
             </Card>
             <div className="space-y-8">
-                <Card className="bg-card/50 backdrop-blur-sm">
+                 <Card className="bg-card/50 backdrop-blur-sm">
                     <CardHeader>
                         <CardTitle className="flex items-center gap-2">
-                            <KeySquare />
-                            Quick Login Code
+                            <BookCopy />
+                            Change Exam
                         </CardTitle>
                         <CardDescription>
-                            Generate a temporary code to log in on another device. This feature is temporarily disabled.
+                            Switching exams will reset your progress. This action is permanent. This feature is temporarily disabled.
                         </CardDescription>
                     </CardHeader>
                     <CardContent className="space-y-4 text-center">
-                        <p className="text-muted-foreground pt-4">Click the button to generate a new code.</p>
                         <Button onClick={handleFeatureDisabled} className="w-full" disabled>
-                            Generate Code
+                            Switch to {profile?.exam === 'NEET' ? 'JEE' : 'NEET'}
                         </Button>
                     </CardContent>
                 </Card>
@@ -448,26 +381,16 @@ export function ProfileClient() {
                     <CardHeader>
                         <CardTitle className="flex items-center gap-2">
                             <ShieldCheck />
-                            Permanent Login Code
+                            Account Security
                         </CardTitle>
                         <CardDescription>
-                            Set a 6-digit code for password-less login anytime. This feature is temporarily disabled.
+                           Password and login settings are not yet implemented.
                         </CardDescription>
                     </CardHeader>
                     <CardContent>
                         <form onSubmit={(e) => e.preventDefault()} className="space-y-4">
-                            <div className="space-y-2">
-                                <Label htmlFor="permanent-code">Your 6-Digit Code</Label>
-                                <Input
-                                    id="permanent-code"
-                                    type="text"
-                                    maxLength={6}
-                                    placeholder="123456"
-                                    disabled
-                                />
-                            </div>
                             <Button type="submit" className="w-full" disabled>
-                                Save Permanent Code
+                                Change Password
                             </Button>
                         </form>
                     </CardContent>

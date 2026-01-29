@@ -1,6 +1,9 @@
+
 export type Subject =
   | 'physics'
   | 'physical-chemistry'
   | 'organic-chemistry'
   | 'inorganic-chemistry'
-  | 'biology';
+  | 'biology'
+  | 'chemistry'
+  | 'mathematics';

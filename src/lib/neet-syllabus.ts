@@ -1,3 +1,6 @@
+
+import { ALL_JEE_SUBJECTS } from "./jee-syllabus";
+
 export const PHYSICS_CHAPTERS = [
   "Units and Measurements",
   "Motion in a Straight Line",
@@ -109,10 +112,20 @@ export const BIOLOGY_CHAPTERS = [
   "Environmental Issues",
 ];
 
-export const ALL_SUBJECTS: Record<string, string[]> = {
+export const ALL_NEET_SUBJECTS: Record<string, string[]> = {
   physics: PHYSICS_CHAPTERS,
   "physical-chemistry": PHYSICAL_CHEMISTRY_CHAPTERS,
   "organic-chemistry": ORGANIC_CHEMISTRY_CHAPTERS,
   "inorganic-chemistry": INORGANIC_CHEMISTRY_CHAPTERS,
   biology: BIOLOGY_CHAPTERS,
 };
+
+
+export const ALL_SUBJECTS = {
+    'NEET': ALL_NEET_SUBJECTS,
+    'JEE': ALL_JEE_SUBJECTS
+}
+
+export function getSyllabus(exam: 'NEET' | 'JEE') {
+    return ALL_SUBJECTS[exam];
+}

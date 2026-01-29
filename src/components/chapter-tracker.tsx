@@ -1,7 +1,8 @@
+
 'use client';
 
 import { useProgress, type ChapterProgress } from '@/hooks/use-progress';
-import { ALL_SUBJECTS } from '@/lib/neet-syllabus';
+import { getSyllabus } from '@/lib/neet-syllabus';
 import type { Subject } from '@/lib/types';
 import { Card } from '@/components/ui/card';
 import { Switch } from '@/components/ui/switch';
@@ -9,6 +10,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Slider } from '@/components/ui/slider';
+import { useUserProfile } from '@/contexts/user-profile-context';
 
 interface ChapterTrackerProps {
   subject: Subject;
@@ -16,7 +18,14 @@ interface ChapterTrackerProps {
 
 export function ChapterTracker({ subject }: ChapterTrackerProps) {
   const { progress, updateProgress, isLoaded } = useProgress();
-  const chapters = ALL_SUBJECTS[subject] || [];
+  const { profile, loading: profileLoading } = useUserProfile();
+
+  if (profileLoading || !profile?.exam) {
+    return <Skeleton className="h-48 w-full rounded-xl" />;
+  }
+  
+  const syllabus = getSyllabus(profile.exam);
+  const chapters = syllabus[subject] || [];
   const subjectProgress = progress[subject];
 
   const handleUpdate = (chapter: string, values: Partial<ChapterProgress>) => {
@@ -25,7 +34,7 @@ export function ChapterTracker({ subject }: ChapterTrackerProps) {
 
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
-      {!isLoaded ? (
+      {!isLoaded || !subjectProgress ? (
         Array.from({ length: 12 }).map((_, i) => (
             <Skeleton key={i} className="h-48 w-full rounded-xl" />
         ))
@@ -36,7 +45,7 @@ export function ChapterTracker({ subject }: ChapterTrackerProps) {
           data-completed={subjectProgress[chapter]?.completed}
         >
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{subject} / Chapter {index + 1}</p>
+            <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{subject.replace('-', ' ')} / Chapter {index + 1}</p>
             <h3 className="font-bold mt-1 text-xl text-foreground">{chapter}</h3>
           </div>
 

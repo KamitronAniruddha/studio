@@ -1,3 +1,4 @@
+
 'use client';
 
 import Link from 'next/link';
@@ -65,17 +66,16 @@ export default function SignupForm() {
       await setDoc(userDocRef, {
         displayName: values.name,
         email: values.email,
-        classLevel: '12',
-        targetYear: new Date().getFullYear() + 1,
+        onboardingCompleted: false,
         createdAt: serverTimestamp(),
       });
 
 
       toast({
         title: 'Account Created!',
-        description: 'Redirecting to your dashboard...',
+        description: 'Redirecting to get you set up...',
       });
-      router.push('/dashboard');
+      router.push('/onboarding');
 
     } catch (error: any) {
       toast({
@@ -98,7 +98,7 @@ export default function SignupForm() {
               <NeetProgressLogo className="h-16 w-16" />
             </div>
             <CardTitle className="text-3xl font-bold tracking-tight">Create an Account</CardTitle>
-            <CardDescription>Start your journey to NEET success today.</CardDescription>
+            <CardDescription>Start your journey to success today.</CardDescription>
           </CardHeader>
           <CardContent>
             <Form {...form}>

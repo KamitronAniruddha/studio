@@ -1,3 +1,4 @@
+
 'use client';
 
 import Link from 'next/link';
@@ -13,6 +14,7 @@ import {
   Settings,
   Lightbulb,
   Loader2,
+  Calculator,
 } from 'lucide-react';
 
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -38,29 +40,48 @@ import {
 } from '@/components/ui/sidebar';
 import { NeetProgressLogo } from './icons';
 import { useUser } from '@/firebase/auth/use-user';
+import { useUserProfile } from '@/contexts/user-profile-context';
 
 export function DashboardLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { user, signOut, loading } = useUser({
+  const { user, signOut, loading: userLoading } = useUser({
     redirectOn: 'logout',
     redirectTo: '/login',
   });
+  const { profile, loading: profileLoading } = useUserProfile();
 
   const handleLogout = async () => {
     await signOut();
     router.push('/login');
   };
 
-  const menuItems = [
+  const exam = profile?.exam;
+
+  let menuItems = [
     { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
     { href: '/dashboard/physics', label: 'Physics', icon: BookOpen },
-    { href: '/dashboard/chemistry', label: 'Chemistry', icon: FlaskConical },
-    { href: '/dashboard/biology', label: 'Biology', icon: Dna },
-    { href: '/dashboard/recommendations', label: 'AI Coach', icon: Sparkles },
-    { href: '/dashboard/motivation', label: 'Motivation', icon: Lightbulb },
   ];
-  
+
+  if (exam === 'NEET') {
+    menuItems.push(
+      { href: '/dashboard/chemistry', label: 'Chemistry', icon: FlaskConical },
+      { href: '/dashboard/biology', label: 'Biology', icon: Dna }
+    );
+  } else if (exam === 'JEE') {
+    menuItems.push(
+      { href: '/dashboard/chemistry', label: 'Chemistry', icon: FlaskConical },
+      { href: '/dashboard/mathematics', label: 'Mathematics', icon: Calculator }
+    );
+  }
+
+  menuItems.push(
+    { href: '/dashboard/recommendations', label: 'AI Coach', icon: Sparkles },
+    { href: '/dashboard/motivation', label: 'Motivation', icon: Lightbulb }
+  );
+
+  const loading = userLoading || profileLoading;
+
   if (loading) {
     return (
       <div className="flex h-screen items-center justify-center">
@@ -75,7 +96,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
         <SidebarHeader>
           <div className="flex items-center gap-2">
             <NeetProgressLogo className="h-8 w-8 text-primary" />
-            <span className="text-xl font-semibold">NeetProgress</span>
+            <span className="text-xl font-semibold">{exam} Tracker</span>
           </div>
         </SidebarHeader>
         <SidebarContent>
@@ -90,7 +111,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
                         pathname.startsWith('/dashboard/physical-chemistry') ||
                         pathname.startsWith('/dashboard/organic-chemistry') ||
                         pathname.startsWith('/dashboard/inorganic-chemistry')
-                      : pathname === item.href
+                      : pathname === item.href || pathname.startsWith(`${item.href}/`)
                   }
                   tooltip={{ children: item.label, side: 'right' }}
                 >

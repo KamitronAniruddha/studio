@@ -1,3 +1,4 @@
+
 'use server';
 
 /**
@@ -12,16 +13,8 @@ import {ai} from '@/ai/genkit';
 import {z} from 'genkit';
 
 const PersonalizedStudyRecommendationsInputSchema = z.object({
-  physicsCompletion: z.record(z.string(), z.boolean()).describe('A map of physics chapter names to completion status (true if completed, false otherwise).'),
-  physicalChemistryCompletion: z.record(z.string(), z.boolean()).describe('A map of physical chemistry chapter names to completion status (true if completed, false otherwise).'),
-  organicChemistryCompletion: z.record(z.string(), z.boolean()).describe('A map of organic chemistry chapter names to completion status (true if completed, false otherwise).'),
-  inorganicChemistryCompletion: z.record(z.string(), z.boolean()).describe('A map of inorganic chemistry chapter names to completion status (true if completed, false otherwise).'),
-  biologyCompletion: z.record(z.string(), z.boolean()).describe('A map of biology chapter names to completion status (true if completed, false otherwise).'),
-  physicsQuestionsAttempted: z.record(z.string(), z.number()).describe('A map of physics chapter names to the number of questions attempted.'),
-  physicalChemistryQuestionsAttempted: z.record(z.string(), z.number()).describe('A map of physical chemistry chapter names to the number of questions attempted.'),
-  organicChemistryQuestionsAttempted: z.record(z.string(), z.number()).describe('A map of organic chemistry chapter names to the number of questions attempted.'),
-  inorganicChemistryQuestionsAttempted: z.record(z.string(), z.number()).describe('A map of inorganic chemistry chapter names to the number of questions attempted.'),
-  biologyQuestionsAttempted: z.record(z.string(), z.number()).describe('A map of biology chapter names to the number of questions attempted.'),
+  exam: z.string().describe('The exam the student is preparing for (e.g., NEET, JEE).'),
+  progressJson: z.string().describe('A JSON string representing the student\'s progress data. It is an object where keys are subject names, and each subject has an object of chapters as keys. Each chapter object contains `completed` (boolean), `questions` (number), and `confidence` (number) data.'),
 });
 
 type PersonalizedStudyRecommendationsInput = z.infer<typeof PersonalizedStudyRecommendationsInputSchema>;
@@ -42,23 +35,12 @@ const prompt = ai.definePrompt({
   name: 'personalizedStudyRecommendationsPrompt',
   input: {schema: PersonalizedStudyRecommendationsInputSchema},
   output: {schema: PersonalizedStudyRecommendationsOutputSchema},
-  prompt: `You are an expert NEET exam preparation coach. Analyze the student's syllabus completion and question attempt data to provide personalized study recommendations.
+  prompt: `You are an expert exam preparation coach for students in India. A student is preparing for the {{exam}} exam. Analyze the student's progress data, provided as a JSON string, to provide personalized study recommendations.
 
   Here is the student's data:
+  {{{progressJson}}}
 
-  Physics Syllabus Completion: {{physicsCompletion}}
-  Physical Chemistry Syllabus Completion: {{physicalChemistryCompletion}}
-  Organic Chemistry Syllabus Completion: {{organicChemistryCompletion}}
-  Inorganic Chemistry Syllabus Completion: {{inorganicChemistryCompletion}}
-  Biology Syllabus Completion: {{biologyCompletion}}
-
-  Physics Questions Attempted: {{physicsQuestionsAttempted}}
-  Physical Chemistry Questions Attempted: {{physicalChemistryQuestionsAttempted}}
-  Organic Chemistry Questions Attempted: {{organicChemistryQuestionsAttempted}}
-  Inorganic Chemistry Questions Attempted: {{inorganicChemistryQuestionsAttempted}}
-  Biology Questions Attempted: {{biologyQuestionsAttempted}}
-
-  Based on this data, provide specific and actionable study recommendations to help the student focus on their weak areas and improve their NEET exam preparation.
+  Based on this data, provide specific, actionable, and encouraging study recommendations. Help the student identify their weak areas (low completion, low confidence, few questions practiced) and suggest a plan to improve. Structure your output in clear, readable markdown.
 `,
 });
 

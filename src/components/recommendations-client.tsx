@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useTransition } from 'react';
@@ -8,17 +9,21 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Sparkles, Loader2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from './ui/skeleton';
+import { useUserProfile } from '@/contexts/user-profile-context';
 
 export function RecommendationsClient() {
   const { progress, isLoaded } = useProgress();
+  const { profile, loading: profileLoading } = useUserProfile();
   const [recommendations, setRecommendations] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
   const { toast } = useToast();
 
   const handleGenerate = () => {
+    if (!profile?.exam) return;
+
     startTransition(async () => {
       setRecommendations(null);
-      const result = await generateRecommendationsAction(progress);
+      const result = await generateRecommendationsAction(progress, profile.exam!);
       if (result.error) {
         toast({
           variant: 'destructive',
@@ -33,7 +38,7 @@ export function RecommendationsClient() {
 
   return (
     <div className="space-y-6">
-      <Button onClick={handleGenerate} disabled={isPending || !isLoaded} size="lg" className="w-full sm:w-auto">
+      <Button onClick={handleGenerate} disabled={isPending || !isLoaded || profileLoading} size="lg" className="w-full sm:w-auto">
         {isPending ? (
           <Loader2 className="mr-2 h-5 w-5 animate-spin" />
         ) : (

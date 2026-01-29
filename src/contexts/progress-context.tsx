@@ -1,9 +1,12 @@
+
 'use client';
 
 import { createContext, useState, useCallback, useMemo, useEffect } from 'react';
-import { ALL_SUBJECTS } from '@/lib/neet-syllabus';
+import { getSyllabus } from '@/lib/neet-syllabus';
 import type { Subject } from '@/lib/types';
-import { useUser } from '@/firebase/auth/use-user';
+import { useUserProfile } from '@/contexts/user-profile-context';
+import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { useFirestore } from '@/firebase/provider';
 
 export interface ChapterProgress {
   completed: boolean;
@@ -13,11 +16,12 @@ export interface ChapterProgress {
 
 export type ProgressState = Record<Subject, Record<string, ChapterProgress>>;
 
-const getInitialState = (): ProgressState => {
+const getInitialState = (exam: 'NEET' | 'JEE'): ProgressState => {
   const initialState = {} as ProgressState;
-  for (const subject of Object.keys(ALL_SUBJECTS) as Subject[]) {
+  const syllabus = getSyllabus(exam);
+  for (const subject of Object.keys(syllabus) as Subject[]) {
     initialState[subject] = {};
-    for (const chapter of ALL_SUBJECTS[subject]) {
+    for (const chapter of syllabus[subject]) {
       initialState[subject][chapter] = {
         completed: false,
         questions: 0,
@@ -37,79 +41,79 @@ interface ProgressContextType {
 export const ProgressContext = createContext<ProgressContextType | undefined>(undefined);
 
 export function ProgressProvider({ children }: { children: React.ReactNode }) {
-  const { user, loading: isUserLoading } = useUser();
-  const [progress, setProgress] = useState<ProgressState>(getInitialState());
+  const { profile, loading: profileLoading } = useUserProfile();
+  const firestore = useFirestore();
+  const [progress, setProgress] = useState<ProgressState>({} as ProgressState);
   const [isLoaded, setIsLoaded] = useState(false);
 
-  const getStorageKey = useCallback(() => {
-    if (!user) return null;
-    return `neet-progress-data-${user.uid}`;
-  }, [user]);
-
-  // Load progress from localStorage on initial mount, but only after user is loaded
+  // Load progress from Firestore on mount
   useEffect(() => {
-    if (isUserLoading) return; // Wait for user to be available
-
-    const storageKey = getStorageKey();
-    if (!storageKey) {
-        setIsLoaded(true);
-        setProgress(getInitialState()); // Reset to initial if user logs out
-        return; 
+    if (profileLoading || !profile || !profile.onboardingCompleted) {
+      if (!profileLoading) setIsLoaded(true);
+      return;
     };
 
-    try {
-      const storedProgress = localStorage.getItem(storageKey);
-      if (storedProgress) {
-        const parsedProgress = JSON.parse(storedProgress);
-        // It's good practice to merge with initial state to handle syllabus changes
-        const initialState = getInitialState();
-        for (const subject of Object.keys(initialState) as Subject[]) {
-            if (parsedProgress[subject]) {
-                initialState[subject] = { ...initialState[subject], ...parsedProgress[subject] };
+    const docRef = doc(firestore, 'userProgress', profile.uid);
+    let isMounted = true;
+
+    const fetchProgress = async () => {
+      try {
+        const docSnap = await getDoc(docRef);
+        if (isMounted) {
+          if (docSnap.exists()) {
+            const storedProgress = docSnap.data().progress;
+            const initialState = getInitialState(profile.exam!);
+            // Merge with initial state to handle syllabus changes
+            for (const subject of Object.keys(initialState) as Subject[]) {
+              if (storedProgress[subject]) {
+                initialState[subject] = { ...initialState[subject], ...storedProgress[subject] };
+              }
             }
+            setProgress(initialState);
+          } else {
+            // No progress doc, create one
+            const newProgress = getInitialState(profile.exam!);
+            await setDoc(docRef, { progress: newProgress });
+            setProgress(newProgress);
+          }
         }
-        setProgress(initialState);
-      } else {
-        // If no data is stored for this user, start with a fresh state.
-        setProgress(getInitialState());
+      } catch (error) {
+        console.error("Failed to load progress from Firestore", error);
+        if (isMounted) setProgress(getInitialState(profile.exam!));
+      } finally {
+        if (isMounted) setIsLoaded(true);
       }
-    } catch (error) {
-      console.error("Failed to load progress from local storage", error);
-      setProgress(getInitialState());
-    } finally {
-      setIsLoaded(true);
-    }
-  }, [isUserLoading, getStorageKey]);
-
-  // Save progress to localStorage whenever it changes
-  useEffect(() => {
-    if (!isLoaded || isUserLoading) return;
-
-    const storageKey = getStorageKey();
-    if (!storageKey) return; // No user, nothing to save
-
-    try {
-      localStorage.setItem(storageKey, JSON.stringify(progress));
-    } catch (error) {
-      console.error("Failed to save progress to local storage", error);
-    }
-  }, [progress, isLoaded, isUserLoading, getStorageKey]);
+    };
+    
+    fetchProgress();
+    
+    return () => { isMounted = false; };
+  }, [profile, profileLoading, firestore]);
 
   const updateProgress = useCallback((subject: Subject, chapter: string, values: Partial<ChapterProgress>) => {
+    if (!profile) return;
+
     setProgress(prev => {
-      const newProgress = { ...prev };
-      const currentChapterProgress = newProgress[subject]?.[chapter] || { completed: false, questions: 0, confidence: 50 };
+      const newProgressState = { ...prev };
+      const currentChapterProgress = newProgressState[subject]?.[chapter] || { completed: false, questions: 0, confidence: 50 };
       
-      newProgress[subject] = {
-        ...newProgress[subject],
+      newProgressState[subject] = {
+        ...newProgressState[subject],
         [chapter]: {
           ...currentChapterProgress,
           ...values,
         },
       };
-      return newProgress;
+
+      // Save to Firestore
+      const docRef = doc(firestore, 'userProgress', profile.uid);
+      setDoc(docRef, { progress: newProgressState }).catch(error => {
+        console.error("Failed to save progress to Firestore", error);
+      });
+
+      return newProgressState;
     });
-  }, []);
+  }, [profile, firestore]);
 
   const value = useMemo(() => ({
     progress,

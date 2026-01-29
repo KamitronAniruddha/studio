@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useTransition } from 'react';
@@ -8,6 +9,7 @@ import { Lightbulb, Loader2, Save, Trash2, Wand2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { generateQuoteAction } from '@/app/dashboard/motivation/actions';
 import { Skeleton } from './ui/skeleton';
+import { useUserProfile } from '@/contexts/user-profile-context';
 
 interface Quote {
     id: string;
@@ -18,6 +20,7 @@ interface Quote {
 
 export function MotivationClient() {
     const { toast } = useToast();
+    const { profile, loading: profileLoading } = useUserProfile();
 
     const [aiQuote, setAiQuote] = useState<string | null>(null);
     const [newQuote, setNewQuote] = useState('');
@@ -26,8 +29,10 @@ export function MotivationClient() {
     const [isLoadingQuotes, setIsLoadingQuotes] = useState(false); // For simulating loading state if needed in future
 
     const handleGenerateQuote = () => {
+        if (!profile?.exam) return;
+
         startGenerating(async () => {
-            const result = await generateQuoteAction();
+            const result = await generateQuoteAction(profile.exam!);
             if (result.error) {
                 toast({ variant: 'destructive', title: 'Error', description: result.error });
             } else if (result.quote) {
@@ -89,9 +94,9 @@ export function MotivationClient() {
                             </div>
                         )}
                         {!aiQuote && !isGenerating && (
-                             <p className="text-muted-foreground text-center p-6">Click the button to generate a new motivational quote.</p>
+                             <p className="text-muted-foreground text-center p-6">Click the button to generate a new motivational quote for your {profile?.exam} prep.</p>
                         )}
-                        <Button onClick={handleGenerateQuote} disabled={isGenerating} className="w-full">
+                        <Button onClick={handleGenerateQuote} disabled={isGenerating || profileLoading} className="w-full">
                             {isGenerating ? <Loader2 className="h-5 w-5 animate-spin" /> : <Wand2 className="h-5 w-5 mr-2" />}
                             {isGenerating ? 'Inspiring you...' : 'Generate New Quote'}
                         </Button>
