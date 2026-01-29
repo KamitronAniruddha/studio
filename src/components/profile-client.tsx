@@ -197,7 +197,7 @@ export function ProfileClient() {
         if (!event.target.files || event.target.files.length === 0) {
             return;
         }
-        if (!user) {
+        if (!user || !auth.currentUser) {
             toast({ variant: 'destructive', title: 'Not authenticated' });
             return;
         }
@@ -211,7 +211,7 @@ export function ProfileClient() {
             const uploadResult = await uploadBytes(storageRef, file);
             const photoURL = await getDownloadURL(uploadResult.ref);
     
-            await updateProfile(user, { photoURL });
+            await updateProfile(auth.currentUser, { photoURL });
     
             const userDocRef = doc(firestore, 'users', user.uid);
             await setDoc(userDocRef, { photoURL }, { merge: true });
@@ -468,3 +468,5 @@ export function ProfileClient() {
         </div>
     );
 }
+
+    
