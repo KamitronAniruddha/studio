@@ -20,7 +20,6 @@ export interface UserProfile {
   role?: 'admin' | 'user';
   isBanned?: boolean;
   banExpiresAt?: Timestamp | null;
-  friends?: string[];
 }
 
 interface UserProfileContextType {
@@ -65,7 +64,6 @@ export function UserProfileProvider({ children }: { children: React.ReactNode })
           role: data.role || 'user',
           isBanned: data.isBanned ?? false,
           banExpiresAt: data.banExpiresAt ?? null,
-          friends: data.friends ?? [],
         });
       } else {
         setProfile(null);

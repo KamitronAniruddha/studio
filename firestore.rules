@@ -28,48 +28,18 @@ service cloud.firestore {
       
       return isBanned == false || (banExpiresAt != null && request.time > banExpiresAt);
     }
-    
-    function isAddingSelfAsFriend(targetUserId) {
-      // Security rule to allow a user to add themselves to another user's `friends` list.
-      // 1. The user making the request must be signed-in and not banned.
-      let isRequesterValid = isNotBanned(); // This implicitly checks isSignedIn.
-      
-      // 2. A user cannot friend themselves.
-      let isNotSelf = request.auth.uid != targetUserId;
-      
-      // 3. Ensure this is an update to an existing user.
-      let isUpdate = exists(/databases/$(database)/documents/users/$(targetUserId));
-
-      // 4. Ensure no fields other than 'friends' are being changed.
-      let otherFieldsUnchanged = request.resource.data.diff(resource.data).affectedKeys().removeAll(['friends']).size() == 0;
-      
-      // 5. Ensure the change is ONLY the addition of the requester's UID via an arrayUnion-like operation.
-      let isOnlyAddingSelf = request.resource.data.friends.hasAll(resource.data.friends) &&
-                             request.resource.data.friends.size() == resource.data.friends.size() + 1 &&
-                             request.resource.data.friends.hasAny([request.auth.uid]);
-      
-      return isRequesterValid && isNotSelf && isUpdate && otherFieldsUnchanged && isOnlyAddingSelf;
-    }
-
-    function isChatParticipant(chatId) {
-      return isSignedIn() && request.auth.uid in chatId.split('_');
-    }
 
     // --- Collection Rules ---
 
     match /users/{userId} {
-      // READ Rules:
-      // Any signed-in user can get (read a single profile) or list (query the directory).
-      // This is the key to fixing the "Could not load users" error.
-      // It is secure because the app's UI has a BanChecker component
-      // that prevents banned users from ever reaching the pages that make these queries.
-      allow get, list: if isSignedIn();
+      // Any signed-in user can view profiles. This is required for the admin user management panel.
+      // This is secure because the app's UI has a BanChecker component that prevents 
+      // banned users from accessing the app.
+      allow read: if isSignedIn();
 
-      // WRITE Rules:
-      // - Admins can write anything.
-      // - A user can write to their own profile (if not banned).
-      // - A user can add themselves to another user's friend list (mutual connection).
-      allow write: if isAdmin() || (isOwner(userId) && isNotBanned()) || isAddingSelfAsFriend(userId);
+      // An admin can write to any profile.
+      // A user can only write to their own profile, if they are not banned.
+      allow write: if isAdmin() || (isOwner(userId) && isNotBanned());
 
       // Subcollection for Quotes
       match /quotes/{quoteId} {
@@ -96,18 +66,6 @@ service cloud.firestore {
       // An admin can read any request. A user can only read their own.
       allow read: if isAdmin() || isOwner(resource.data.userId);
       allow update, delete: if isAdmin();
-    }
-
-    match /chats/{chatId} {
-        // A user can read or write to a chat document (and its messages)
-        // only if their UID is part of the chat ID. This rule works for
-        // single-doc reads (`get`) and collection queries (`list`) because
-        // the client query specifically includes a `where('userIds', 'array-contains', ...)` clause.
-        allow read, write: if isChatParticipant(chatId);
-
-        match /messages/{messageId} {
-            allow read, write: if isChatParticipant(chatId);
-        }
     }
   }
 }
