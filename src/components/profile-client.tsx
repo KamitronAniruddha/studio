@@ -38,13 +38,13 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 interface UserProfile {
     displayName: string;
     email: string;
-    classLevel: number;
+    classLevel: string;
     targetYear: number;
 }
 
 const profileFormSchema = z.object({
   displayName: z.string().min(1, { message: 'Name is required.' }),
-  classLevel: z.coerce.number().min(1, {message: "Class level is required."}),
+  classLevel: z.string({required_error: "Class level is required."}),
   targetYear: z.coerce.number().min(new Date().getFullYear(), {message: "Target year cannot be in the past."}),
 });
 
@@ -69,7 +69,7 @@ export function ProfileClient() {
         resolver: zodResolver(profileFormSchema),
         defaultValues: {
           displayName: '',
-          classLevel: 12,
+          classLevel: '12',
           targetYear: new Date().getFullYear() + 1,
         },
       });
@@ -88,19 +88,25 @@ export function ProfileClient() {
             const docSnap = await getDoc(docRef);
 
             if (docSnap.exists()) {
-                const data = docSnap.data() as UserProfile;
-                setProfileData(data);
+                const data = docSnap.data();
+                const profile: UserProfile = {
+                    displayName: data.displayName || 'Student',
+                    email: user.email || '',
+                    classLevel: String(data.classLevel || '12'),
+                    targetYear: data.targetYear || new Date().getFullYear() + 1
+                };
+                setProfileData(profile);
                 form.reset({
-                    displayName: data.displayName || '',
-                    classLevel: data.classLevel || 12,
-                    targetYear: data.targetYear || new Date().getFullYear() + 1,
+                    displayName: profile.displayName,
+                    classLevel: profile.classLevel,
+                    targetYear: profile.targetYear,
                 });
             } else {
                 // Doc doesn't exist, create it with default values
                 const defaultProfile: UserProfile = {
                     displayName: user.displayName || 'Student',
                     email: user.email || '',
-                    classLevel: 12,
+                    classLevel: '12',
                     targetYear: new Date().getFullYear() + 1,
                 };
                 await setDoc(docRef, { ...defaultProfile, createdAt: serverTimestamp() });
@@ -141,7 +147,7 @@ export function ProfileClient() {
              }, { merge: true });
             
             // update local state
-            setProfileData(prev => ({...prev!, ...values}));
+            setProfileData(prev => ({...prev!, email: prev?.email || '', ...values}));
 
             toast({
                 title: "Profile Updated",
@@ -268,9 +274,18 @@ export function ProfileClient() {
                                         render={({ field }) => (
                                             <FormItem>
                                                 <FormLabel>Class Level</FormLabel>
-                                                <FormControl>
-                                                    <Input type="number" placeholder="e.g. 12" {...field} disabled={isUpdating} />
-                                                </FormControl>
+                                                <Select onValueChange={field.onChange} value={field.value} disabled={isUpdating}>
+                                                    <FormControl>
+                                                    <SelectTrigger>
+                                                        <SelectValue placeholder="Select a class" />
+                                                    </SelectTrigger>
+                                                    </FormControl>
+                                                    <SelectContent>
+                                                        <SelectItem value="11">11</SelectItem>
+                                                        <SelectItem value="12">12</SelectItem>
+                                                        <SelectItem value="Dropper">Dropper</SelectItem>
+                                                    </SelectContent>
+                                                </Select>
                                                 <FormMessage />
                                             </FormItem>
                                         )}

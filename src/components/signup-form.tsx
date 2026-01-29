@@ -65,7 +65,7 @@ export default function SignupForm() {
       await setDoc(userDocRef, {
         displayName: values.name,
         email: values.email,
-        classLevel: 12,
+        classLevel: '12',
         targetYear: new Date().getFullYear() + 1,
         createdAt: serverTimestamp(),
       });
