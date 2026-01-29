@@ -20,6 +20,7 @@ export interface UserProfile {
   role?: 'admin' | 'user';
   isBanned?: boolean;
   banExpiresAt?: Timestamp | null;
+  hasPendingUnbanRequest?: boolean;
 }
 
 interface UserProfileContextType {
@@ -64,6 +65,7 @@ export function UserProfileProvider({ children }: { children: React.ReactNode })
           role: data.role || 'user',
           isBanned: data.isBanned ?? false,
           banExpiresAt: data.banExpiresAt ?? null,
+          hasPendingUnbanRequest: data.hasPendingUnbanRequest ?? false,
         });
       } else {
         setProfile(null);

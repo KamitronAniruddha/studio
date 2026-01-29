@@ -58,6 +58,10 @@
           "type": "string",
           "format": "date-time",
           "description": "The timestamp when the user's ban expires."
+        },
+        "hasPendingUnbanRequest": {
+          "type": "boolean",
+          "description": "Flag indicating if the user has a pending unban request."
         }
       },
       "required": [

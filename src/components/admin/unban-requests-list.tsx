@@ -66,11 +66,16 @@ export function UnbanRequestsList() {
             const requestRef = doc(firestore, 'unbanRequests', request.id);
             batch.update(requestRef, { status: 'reviewed' });
 
-            // 2. If approved, unban the user
+            // 2. Update the user's pending status and ban status if approved
+            const userRef = doc(firestore, 'users', request.userId);
+            const userUpdatePayload: any = {
+                hasPendingUnbanRequest: false,
+            };
             if (approve) {
-                const userRef = doc(firestore, 'users', request.userId);
-                batch.update(userRef, { isBanned: false, banExpiresAt: null });
+                userUpdatePayload.isBanned = false;
+                userUpdatePayload.banExpiresAt = null;
             }
+            batch.update(userRef, userUpdatePayload);
 
             await batch.commit();
 
