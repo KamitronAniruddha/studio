@@ -17,6 +17,7 @@ export interface UserProfile {
   targetYear: number;
   exam: 'NEET' | 'JEE' | null;
   onboardingCompleted: boolean;
+  role?: 'admin' | 'user';
 }
 
 interface UserProfileContextType {
@@ -58,6 +59,7 @@ export function UserProfileProvider({ children }: { children: React.ReactNode })
           targetYear: data.targetYear,
           exam: data.exam,
           onboardingCompleted: data.onboardingCompleted,
+          role: data.role || 'user',
         });
       } else {
         setProfile(null);

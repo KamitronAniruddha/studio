@@ -15,6 +15,7 @@ import {
   Lightbulb,
   Loader2,
   Calculator,
+  Shield,
 } from 'lucide-react';
 
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -141,6 +142,12 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
             <DropdownMenuContent className="w-56 mb-2" side="top" align="start">
               <DropdownMenuLabel>My Account</DropdownMenuLabel>
               <DropdownMenuSeparator />
+              {profile?.role === 'admin' && (
+                <DropdownMenuItem onClick={() => router.push('/admin/syllabus')}>
+                  <Shield className="mr-2 h-4 w-4" />
+                  <span>Admin</span>
+                </DropdownMenuItem>
+              )}
               <DropdownMenuItem onClick={() => router.push('/dashboard/profile')}>
                 <UserIcon className="mr-2 h-4 w-4" />
                 <span>Profile</span>
