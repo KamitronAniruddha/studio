@@ -4,17 +4,20 @@ import React, { createContext, useContext } from 'react';
 import type { FirebaseApp } from 'firebase/app';
 import type { Auth } from 'firebase/auth';
 import type { Firestore } from 'firebase/firestore';
+import type { FirebaseStorage } from 'firebase/storage';
 
 interface FirebaseContextValue {
   app: FirebaseApp | null;
   auth: Auth | null;
   firestore: Firestore | null;
+  storage: FirebaseStorage | null;
 }
 
 const FirebaseContext = createContext<FirebaseContextValue>({
   app: null,
   auth: null,
   firestore: null,
+  storage: null,
 });
 
 export function FirebaseProvider({
@@ -22,14 +25,16 @@ export function FirebaseProvider({
   app,
   auth,
   firestore,
+  storage,
 }: {
   children: React.ReactNode;
   app: FirebaseApp;
   auth: Auth;
   firestore: Firestore;
+  storage: FirebaseStorage;
 }) {
   return (
-    <FirebaseContext.Provider value={{ app, auth, firestore }}>
+    <FirebaseContext.Provider value={{ app, auth, firestore, storage }}>
       {children}
     </FirebaseContext.Provider>
   );
@@ -65,4 +70,12 @@ export const useFirestore = () => {
         throw new Error('Firebase Firestore not available. Make sure you are wrapping your component in FirebaseProvider.');
     }
     return firestore;
+}
+
+export const useStorage = () => {
+    const { storage } = useFirebase();
+    if (!storage) {
+        throw new Error('Firebase Storage not available. Make sure you are wrapping your component in FirebaseProvider.');
+    }
+    return storage;
 }

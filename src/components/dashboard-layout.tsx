@@ -36,11 +36,8 @@ import {
   SidebarFooter,
   SidebarInset,
 } from '@/components/ui/sidebar';
-import { PlaceHolderImages } from '@/lib/placeholder-images';
 import { NeetProgressLogo } from './icons';
 import { useUser } from '@/firebase/auth/use-user';
-
-const userAvatar = PlaceHolderImages.find((img) => img.id === 'user-avatar');
 
 export function DashboardLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -111,7 +108,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
             <DropdownMenuTrigger asChild>
               <button className="flex w-full items-center gap-3 rounded-md p-2 text-left text-sm transition-colors hover:bg-sidebar-accent">
                 <Avatar className="h-9 w-9">
-                  {userAvatar && <AvatarImage src={userAvatar.imageUrl} alt="User Avatar" />}
+                  {user?.photoURL && <AvatarImage src={user.photoURL} alt="User Avatar" />}
                   <AvatarFallback>{user?.displayName?.charAt(0).toUpperCase() ?? 'U'}</AvatarFallback>
                 </Avatar>
                 <div className="flex flex-col truncate">

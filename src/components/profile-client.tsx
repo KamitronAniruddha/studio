@@ -1,6 +1,6 @@
 'use client';
 
-import { KeySquare, Edit, Loader2, ShieldCheck } from 'lucide-react';
+import { KeySquare, Edit, Loader2, ShieldCheck, Camera } from 'lucide-react';
 import { Button } from './ui/button';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from './ui/skeleton';
@@ -28,18 +28,21 @@ import {
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import * as z from 'zod';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { updateProfile } from 'firebase/auth';
 import { useRouter } from 'next/navigation';
-import { useAuth, useFirestore } from '@/firebase/provider';
+import { useAuth, useFirestore, useStorage } from '@/firebase/provider';
 import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
+import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
+import { Avatar, AvatarFallback, AvatarImage } from './ui/avatar';
 
 interface UserProfile {
     displayName: string;
     email: string;
     classLevel: string;
     targetYear: number;
+    photoURL: string | null;
 }
 
 const profileFormSchema = z.object({
@@ -54,6 +57,7 @@ export function ProfileClient() {
     const { user, loading: isUserLoading } = useUser();
     const auth = useAuth();
     const firestore = useFirestore();
+    const storage = useStorage();
     const router = useRouter();
 
     const [profileData, setProfileData] = useState<UserProfile | null>(null);
@@ -61,6 +65,9 @@ export function ProfileClient() {
 
     const [isDialogOpen, setIsDialogOpen] = useState(false);
     const [isUpdating, setIsUpdating] = useState(false);
+
+    const [isUploading, setIsUploading] = useState(false);
+    const fileInputRef = useRef<HTMLInputElement>(null);
 
     const currentYear = new Date().getFullYear();
     const years = Array.from({ length: 10 }, (_, i) => currentYear + i);
@@ -90,8 +97,9 @@ export function ProfileClient() {
             if (docSnap.exists()) {
                 const data = docSnap.data();
                 const profile: UserProfile = {
-                    displayName: data.displayName || 'Student',
+                    displayName: user.displayName || 'Student',
                     email: user.email || '',
+                    photoURL: user.photoURL || null,
                     classLevel: String(data.classLevel || '12'),
                     targetYear: data.targetYear || new Date().getFullYear() + 1
                 };
@@ -106,12 +114,23 @@ export function ProfileClient() {
                 const defaultProfile: UserProfile = {
                     displayName: user.displayName || 'Student',
                     email: user.email || '',
+                    photoURL: user.photoURL || null,
                     classLevel: '12',
                     targetYear: new Date().getFullYear() + 1,
                 };
-                await setDoc(docRef, { ...defaultProfile, createdAt: serverTimestamp() });
+                await setDoc(docRef, { 
+                    displayName: defaultProfile.displayName,
+                    email: defaultProfile.email,
+                    classLevel: defaultProfile.classLevel,
+                    targetYear: defaultProfile.targetYear,
+                    createdAt: serverTimestamp() 
+                });
                 setProfileData(defaultProfile);
-                form.reset(defaultProfile);
+                form.reset({
+                    displayName: defaultProfile.displayName,
+                    classLevel: defaultProfile.classLevel,
+                    targetYear: defaultProfile.targetYear,
+                });
             }
             setIsLoadingProfile(false);
         };
@@ -147,14 +166,14 @@ export function ProfileClient() {
              }, { merge: true });
             
             // update local state
-            setProfileData(prev => ({...prev!, email: prev?.email || '', ...values}));
+            setProfileData(prev => prev ? ({...prev, ...values}) : null);
 
             toast({
                 title: "Profile Updated",
                 description: "Your details have been successfully updated.",
             });
             setIsDialogOpen(false);
-            // No full router.refresh() needed as local state is updated
+            router.refresh();
         } catch (error: any) {
             toast({
                 variant: "destructive",
@@ -174,6 +193,48 @@ export function ProfileClient() {
         });
     };
     
+    const handlePhotoUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+        if (!event.target.files || event.target.files.length === 0) {
+            return;
+        }
+        if (!user) {
+            toast({ variant: 'destructive', title: 'Not authenticated' });
+            return;
+        }
+    
+        const file = event.target.files[0];
+        setIsUploading(true);
+    
+        try {
+            const filePath = `profile-pictures/${user.uid}/${file.name}`;
+            const storageRef = ref(storage, filePath);
+            const uploadResult = await uploadBytes(storageRef, file);
+            const photoURL = await getDownloadURL(uploadResult.ref);
+    
+            await updateProfile(user, { photoURL });
+    
+            const userDocRef = doc(firestore, 'users', user.uid);
+            await setDoc(userDocRef, { photoURL }, { merge: true });
+    
+            setProfileData(prev => prev ? { ...prev, photoURL } : null);
+            
+            router.refresh();
+    
+            toast({ title: 'Profile picture updated!' });
+        } catch (error: any) {
+            toast({
+                variant: 'destructive',
+                title: 'Upload Failed',
+                description: error.message || 'An error occurred during upload.',
+            });
+        } finally {
+            setIsUploading(false);
+            if (fileInputRef.current) {
+                fileInputRef.current.value = "";
+            }
+        }
+    };
+
     const isLoading = isUserLoading || isLoadingProfile;
     
     return (
@@ -186,6 +247,9 @@ export function ProfileClient() {
                 <CardContent className="space-y-4 flex-grow">
                    {isLoading ? (
                         <div className="space-y-6 pt-2">
+                            <div className="flex justify-center py-4">
+                                <Skeleton className="h-24 w-24 rounded-full" />
+                            </div>
                             <div className="space-y-2">
                                 <Skeleton className="h-4 w-1/4" />
                                 <Skeleton className="h-6 w-3/4" />
@@ -205,6 +269,34 @@ export function ProfileClient() {
                         </div>
                     ) : profileData ? (
                         <>
+                            <div className="flex justify-center py-4">
+                                <div className="relative">
+                                    <Avatar className="h-24 w-24 border-4 border-primary/20">
+                                        <AvatarImage src={profileData.photoURL ?? undefined} alt={profileData.displayName} />
+                                        <AvatarFallback className="text-3xl">
+                                            {profileData.displayName?.charAt(0).toUpperCase() ?? 'U'}
+                                        </AvatarFallback>
+                                    </Avatar>
+                                    <input
+                                        type="file"
+                                        ref={fileInputRef}
+                                        onChange={handlePhotoUpload}
+                                        className="hidden"
+                                        accept="image/png, image/jpeg"
+                                        disabled={isUploading}
+                                    />
+                                    <Button
+                                        size="icon"
+                                        variant="outline"
+                                        className="absolute bottom-0 right-0 rounded-full bg-background"
+                                        onClick={() => fileInputRef.current?.click()}
+                                        disabled={isUploading}
+                                        aria-label="Upload profile picture"
+                                    >
+                                        {isUploading ? <Loader2 className="animate-spin" /> : <Camera className="h-4 w-4" />}
+                                    </Button>
+                                </div>
+                            </div>
                             <div>
                                 <p className="text-sm font-medium text-muted-foreground">Name</p>
                                 <p className="text-lg font-semibold">{profileData.displayName}</p>
