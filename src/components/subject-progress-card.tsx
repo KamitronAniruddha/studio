@@ -11,9 +11,9 @@ import { Skeleton } from '@/components/ui/skeleton';
 
 const subjectDetails: Record<Subject, { name: string; icon: React.ElementType; color: string; href?: string }> = {
   physics: { name: 'Physics', icon: BookOpen, color: 'text-chart-1' },
-  'physical-chemistry': { name: 'Physical', icon: FlaskConical, color: 'text-chart-2', href: '/dashboard/chemistry' },
-  'organic-chemistry': { name: 'Organic', icon: Hexagon, color: 'text-chart-4', href: '/dashboard/chemistry' },
-  'inorganic-chemistry': { name: 'Inorganic', icon: Atom, color: 'text-chart-5', href: '/dashboard/chemistry' },
+  'physical-chemistry': { name: 'Physical', icon: FlaskConical, color: 'text-chart-2' },
+  'organic-chemistry': { name: 'Organic', icon: Hexagon, color: 'text-chart-4' },
+  'inorganic-chemistry': { name: 'Inorganic', icon: Atom, color: 'text-chart-5' },
   biology: { name: 'Biology', icon: Dna, color: 'text-chart-3' },
   chemistry: { name: 'Chemistry', icon: FlaskConical, color: 'text-chart-2' },
   mathematics: { name: 'Mathematics', icon: Calculator, color: 'text-chart-4' },
