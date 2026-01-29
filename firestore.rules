@@ -63,7 +63,13 @@ service cloud.firestore {
     }
 
     match /users/{userId} {
-      allow read: if isSignedIn();
+      // Allow reading user profiles if the user is signed in.
+      // The isNotBanned check is removed from list operations because a query's security rule
+      // cannot perform a get() on the same collection it is querying.
+      // The BanChecker component in the UI already prevents banned users from accessing the dashboard.
+      allow get: if isSignedIn() && isNotBanned(request.auth.uid);
+      allow list: if isSignedIn();
+
       allow write: if isAdmin() || (isOwner(userId) && isNotBanned(userId)) || isAddingSelfAsFriend(userId);
 
       // Users can manage their own quotes subcollection if not banned. Admins can too.
