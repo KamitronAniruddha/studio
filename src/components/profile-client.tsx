@@ -10,6 +10,17 @@ import { useUser } from '@/firebase/auth/use-user';
 import { Input } from './ui/input';
 import { Label } from './ui/label';
 import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+    AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+import {
     Dialog,
     DialogContent,
     DialogDescription,
@@ -30,7 +41,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import * as z from 'zod';
 import { useState, useEffect, useRef } from 'react';
-import { updateProfile as updateAuthProfile } from 'firebase/auth';
+import { updateProfile as updateAuthProfile, sendPasswordResetEmail } from 'firebase/auth';
 import { useRouter } from 'next/navigation';
 import { useAuth, useFirestore, useStorage } from '@/firebase/provider';
 import { doc, setDoc } from 'firebase/firestore';
@@ -38,6 +49,10 @@ import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
 import { Avatar, AvatarFallback, AvatarImage } from './ui/avatar';
 import { useUserProfile } from '@/contexts/user-profile-context';
+import { getSyllabus } from '@/lib/neet-syllabus';
+import type { Subject } from '@/lib/types';
+import type { ProgressState } from '@/hooks/use-progress';
+
 
 const profileFormSchema = z.object({
   displayName: z.string().min(1, { message: 'Name is required.' }),
@@ -57,8 +72,10 @@ export function ProfileClient() {
 
     const [isDialogOpen, setIsDialogOpen] = useState(false);
     const [isUpdating, setIsUpdating] = useState(false);
-
     const [isUploading, setIsUploading] = useState(false);
+    const [isSendingReset, setIsSendingReset] = useState(false);
+    const [isSwitchingExam, setIsSwitchingExam] = useState(false);
+
     const fileInputRef = useRef<HTMLInputElement>(null);
 
     const currentYear = new Date().getFullYear();
@@ -130,15 +147,7 @@ export function ProfileClient() {
             setIsUpdating(false);
         }
     }
-    
-    const handleFeatureDisabled = () => {
-        toast({
-            variant: 'destructive',
-            title: 'Feature Not Implemented',
-            description: 'This feature is not yet available.',
-        });
-    };
-    
+        
     const handlePhotoUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
         if (!event.target.files || event.target.files.length === 0) {
             return;
@@ -179,6 +188,90 @@ export function ProfileClient() {
             if (fileInputRef.current) {
                 fileInputRef.current.value = "";
             }
+        }
+    };
+
+    const handlePasswordReset = async () => {
+        if (!auth.currentUser || !auth.currentUser.email) {
+            toast({
+                variant: 'destructive',
+                title: 'Error',
+                description: 'Could not find user email. Please try again.',
+            });
+            return;
+        }
+        setIsSendingReset(true);
+        try {
+            await sendPasswordResetEmail(auth, auth.currentUser.email);
+            toast({
+                title: 'Password Reset Email Sent',
+                description: 'Please check your inbox to reset your password.',
+            });
+        } catch (error: any) {
+            toast({
+                variant: 'destructive',
+                title: 'Error Sending Email',
+                description: error.message || 'An unexpected error occurred.',
+            });
+        } finally {
+            setIsSendingReset(false);
+        }
+    };
+
+    const getInitialStateForExam = (exam: 'NEET' | 'JEE'): ProgressState => {
+        const initialState = {} as ProgressState;
+        const syllabus = getSyllabus(exam);
+        for (const subject of Object.keys(syllabus) as Subject[]) {
+          initialState[subject] = {};
+          for (const chapter of syllabus[subject]) {
+            initialState[subject][chapter] = {
+              completed: false,
+              questions: 0,
+              confidence: 50,
+            };
+          }
+        }
+        return initialState;
+    };
+    
+    const handleSwitchExam = async () => {
+        if (!auth.currentUser || !profile) {
+            toast({
+                variant: "destructive",
+                title: "Not Authenticated",
+                description: "You must be logged in to switch exams.",
+            });
+            return;
+        }
+        setIsSwitchingExam(true);
+        const currentUser = auth.currentUser;
+        const newExam = profile.exam === 'NEET' ? 'JEE' : 'NEET';
+    
+        try {
+            const newProgress = getInitialStateForExam(newExam);
+            const userDocRef = doc(firestore, 'users', currentUser.uid);
+            const progressDocRef = doc(firestore, 'userProgress', currentUser.uid);
+    
+            await Promise.all([
+                setDoc(userDocRef, { exam: newExam }, { merge: true }),
+                setDoc(progressDocRef, { progress: newProgress })
+            ]);
+    
+            toast({
+                title: "Exam Switched!",
+                description: `You are now on the ${newExam} track. Your progress has been reset.`,
+            });
+    
+            router.refresh();
+    
+        } catch (error: any) {
+            toast({
+                variant: "destructive",
+                title: "Switch Failed",
+                description: error.message || "An unexpected error occurred.",
+            });
+        } finally {
+            setIsSwitchingExam(false);
         }
     };
 
@@ -368,13 +461,34 @@ export function ProfileClient() {
                             Change Exam
                         </CardTitle>
                         <CardDescription>
-                            Switching exams will reset your progress. This action is permanent. This feature is temporarily disabled.
+                            Switching exams will reset your progress. This action is permanent.
                         </CardDescription>
                     </CardHeader>
                     <CardContent className="space-y-4 text-center">
-                        <Button onClick={handleFeatureDisabled} className="w-full" disabled>
-                            Switch to {profile?.exam === 'NEET' ? 'JEE' : 'NEET'}
-                        </Button>
+                        <AlertDialog>
+                            <AlertDialogTrigger asChild>
+                                <Button className="w-full" variant="outline" disabled={!profile || isSwitchingExam}>
+                                    {isSwitchingExam && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                                    Switch to {profile?.exam === 'NEET' ? 'JEE' : 'NEET'}
+                                </Button>
+                            </AlertDialogTrigger>
+                            <AlertDialogContent>
+                                <AlertDialogHeader>
+                                    <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+                                    <AlertDialogDescription>
+                                        This action is permanent and cannot be undone. Switching to the {profile?.exam === 'NEET' ? 'JEE' : 'NEET'} track will
+                                        <strong className="font-bold text-destructive"> completely reset all your current syllabus progress.</strong>
+                                    </AlertDialogDescription>
+                                </AlertDialogHeader>
+                                <AlertDialogFooter>
+                                    <AlertDialogCancel disabled={isSwitchingExam}>Cancel</AlertDialogCancel>
+                                    <AlertDialogAction onClick={handleSwitchExam} disabled={isSwitchingExam} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
+                                        {isSwitchingExam && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                                        Yes, reset my progress and switch
+                                    </AlertDialogAction>
+                                </AlertDialogFooter>
+                            </AlertDialogContent>
+                        </AlertDialog>
                     </CardContent>
                 </Card>
                 <Card className="bg-card/50 backdrop-blur-sm">
@@ -384,18 +498,19 @@ export function ProfileClient() {
                             Account Security
                         </CardTitle>
                         <CardDescription>
-                           Password and login settings are not yet implemented.
+                           Click the button to send a password reset link to your email.
                         </CardDescription>
                     </CardHeader>
                     <CardContent>
-                        <form onSubmit={(e) => e.preventDefault()} className="space-y-4">
-                            <Button type="submit" className="w-full" disabled>
-                                Change Password
-                            </Button>
-                        </form>
+                         <Button type="button" className="w-full" onClick={handlePasswordReset} disabled={isSendingReset}>
+                            {isSendingReset && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                            Change Password
+                        </Button>
                     </CardContent>
                 </Card>
             </div>
         </div>
     );
 }
+
+    
