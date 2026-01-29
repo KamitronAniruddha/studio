@@ -41,7 +41,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import * as z from 'zod';
 import { useState, useEffect, useRef } from 'react';
-import { updateProfile as updateAuthProfile, sendPasswordResetEmail } from 'firebase/auth';
+import { updateProfile as updateAuthProfile, sendPasswordResetEmail, EmailAuthProvider, reauthenticateWithCredential, updatePassword } from 'firebase/auth';
 import { useRouter } from 'next/navigation';
 import { useAuth, useFirestore, useStorage } from '@/firebase/provider';
 import { doc, setDoc } from 'firebase/firestore';
@@ -60,6 +60,15 @@ const profileFormSchema = z.object({
   targetYear: z.coerce.number().min(new Date().getFullYear(), {message: "Target year cannot be in the past."}),
 });
 
+const passwordFormSchema = z.object({
+    oldPassword: z.string().min(1, { message: 'Old password is required.' }),
+    newPassword: z.string().min(8, { message: 'New password must be at least 8 characters long.' }),
+    confirmPassword: z.string(),
+}).refine((data) => data.newPassword === data.confirmPassword, {
+    message: "New passwords don't match.",
+    path: ['confirmPassword'],
+});
+
 
 export function ProfileClient() {
     const { toast } = useToast();
@@ -71,6 +80,8 @@ export function ProfileClient() {
     const router = useRouter();
 
     const [isDialogOpen, setIsDialogOpen] = useState(false);
+    const [isPasswordDialogOpen, setIsPasswordDialogOpen] = useState(false);
+    const [isChangingPassword, setIsChangingPassword] = useState(false);
     const [isUpdating, setIsUpdating] = useState(false);
     const [isUploading, setIsUploading] = useState(false);
     const [isSendingReset, setIsSendingReset] = useState(false);
@@ -89,6 +100,15 @@ export function ProfileClient() {
           targetYear: new Date().getFullYear() + 1,
         },
       });
+    
+    const passwordForm = useForm<z.infer<typeof passwordFormSchema>>({
+        resolver: zodResolver(passwordFormSchema),
+        defaultValues: {
+            oldPassword: '',
+            newPassword: '',
+            confirmPassword: '',
+        },
+    });
 
     useEffect(() => {
         if (profile) {
@@ -217,6 +237,48 @@ export function ProfileClient() {
             setIsSendingReset(false);
         }
     };
+
+    async function onPasswordSubmit(values: z.infer<typeof passwordFormSchema>) {
+        if (!auth.currentUser || !auth.currentUser.email) {
+            toast({
+                variant: "destructive",
+                title: "Not Authenticated",
+                description: "You must be logged in to change your password.",
+            });
+            return;
+        }
+
+        setIsChangingPassword(true);
+        try {
+            const currentUser = auth.currentUser;
+            const credential = EmailAuthProvider.credential(currentUser.email, values.oldPassword);
+            await reauthenticateWithCredential(currentUser, credential);
+
+            await updatePassword(currentUser, values.newPassword);
+
+            toast({
+                title: "Password Updated",
+                description: "Your password has been changed successfully.",
+            });
+            setIsPasswordDialogOpen(false);
+            passwordForm.reset();
+
+        } catch (error: any) {
+            let description = "An unexpected error occurred.";
+            if (error.code === 'auth/wrong-password') {
+                description = "The old password you entered is incorrect. Please try again.";
+            } else if (error.message) {
+                description = error.message;
+            }
+            toast({
+                variant: "destructive",
+                title: "Password Change Failed",
+                description,
+            });
+        } finally {
+            setIsChangingPassword(false);
+        }
+    }
 
     const getInitialStateForExam = (exam: 'NEET' | 'JEE'): ProgressState => {
         const initialState = {} as ProgressState;
@@ -498,13 +560,83 @@ export function ProfileClient() {
                             Account Security
                         </CardTitle>
                         <CardDescription>
-                           Click the button to send a password reset link to your email.
+                           Manage your account security settings.
                         </CardDescription>
                     </CardHeader>
-                    <CardContent>
-                         <Button type="button" className="w-full" onClick={handlePasswordReset} disabled={isSendingReset}>
+                    <CardContent className="space-y-4">
+                        <Dialog open={isPasswordDialogOpen} onOpenChange={(isOpen) => {
+                            setIsPasswordDialogOpen(isOpen);
+                            if (!isOpen) {
+                                passwordForm.reset();
+                            }
+                        }}>
+                            <DialogTrigger asChild>
+                                <Button type="button" className="w-full">
+                                    <KeySquare className="mr-2 h-4 w-4" />
+                                    Change Password
+                                </Button>
+                            </DialogTrigger>
+                            <DialogContent className="sm:max-w-[425px]">
+                                <DialogHeader>
+                                    <DialogTitle>Change Password</DialogTitle>
+                                    <DialogDescription>
+                                        Enter your old and new password below.
+                                    </DialogDescription>
+                                </DialogHeader>
+                                <Form {...passwordForm}>
+                                    <form onSubmit={passwordForm.handleSubmit(onPasswordSubmit)} className="space-y-6 pt-4">
+                                        <FormField
+                                            control={passwordForm.control}
+                                            name="oldPassword"
+                                            render={({ field }) => (
+                                                <FormItem>
+                                                    <FormLabel>Old Password</FormLabel>
+                                                    <FormControl>
+                                                        <Input type="password" placeholder="••••••••" {...field} disabled={isChangingPassword} />
+                                                    </FormControl>
+                                                    <FormMessage />
+                                                </FormItem>
+                                            )}
+                                        />
+                                        <FormField
+                                            control={passwordForm.control}
+                                            name="newPassword"
+                                            render={({ field }) => (
+                                                <FormItem>
+                                                    <FormLabel>New Password</FormLabel>
+                                                    <FormControl>
+                                                        <Input type="password" placeholder="••••••••" {...field} disabled={isChangingPassword} />
+                                                    </FormControl>
+                                                    <FormMessage />
+                                                </FormItem>
+                                            )}
+                                        />
+                                        <FormField
+                                            control={passwordForm.control}
+                                            name="confirmPassword"
+                                            render={({ field }) => (
+                                                <FormItem>
+                                                    <FormLabel>Confirm New Password</FormLabel>
+                                                    <FormControl>
+                                                        <Input type="password" placeholder="••••••••" {...field} disabled={isChangingPassword} />
+                                                    </FormControl>
+                                                    <FormMessage />
+                                                </FormItem>
+                                            )}
+                                        />
+                                        <DialogFooter>
+                                            <Button type="submit" disabled={isChangingPassword}>
+                                                {isChangingPassword && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                                                Confirm Change
+                                            </Button>
+                                        </DialogFooter>
+                                    </form>
+                                </Form>
+                            </DialogContent>
+                        </Dialog>
+                         <Button type="button" className="w-full" variant="outline" onClick={handlePasswordReset} disabled={isSendingReset}>
                             {isSendingReset && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                            Change Password
+                            Send Password Reset Email
                         </Button>
                     </CardContent>
                 </Card>
