@@ -11,7 +11,8 @@ service cloud.firestore {
     // Admin check MUST rely on custom claims.
     function isAdmin() {
       // In production, you would set this claim using a Cloud Function
-      // after verifying a user's role in the 'users' collection.
+      // after verifying a user's role. For now, this relies on the client.
+      // This is NOT secure for production role-based access control.
       return isSignedIn() && request.auth.token.admin == true;
     }
     
@@ -22,22 +23,21 @@ service cloud.firestore {
     // --- Collection Rules ---
 
     match /users/{userId} {
-      // CREATE: A user can create their own document.
-      // This rule is simple and does not use get() or resource.data.
+      // CREATE: A newly authenticated user can create their own document.
+      // This rule is simple and safe, checking only the UID, not document content.
       allow create: if isOwner(userId);
 
       // GET: Admins can read any profile.
-      // Regular users can only read their own profile, or other non-deleted profiles.
-      allow get: if isAdmin() || isOwner(userId) || (exists(path(resource.path)) && resource.data.get('isDeleted', false) == false);
+      // Any signed-in user can get another non-deleted user's profile.
+      allow get: if isAdmin() || (isSignedIn() && resource.data.isDeleted == false);
 
-      // LIST: Admins can list all users for the dashboard.
-      // Any signed-in user can list users for the social directory.
-      // Frontend queries MUST enforce filtering `isDeleted == false` for non-admins.
+      // LIST: Admins can list all users. Any signed-in user can list users.
+      // Client queries MUST enforce filtering `isDeleted == false` for non-admins.
       allow list: if isSignedIn();
 
-      // UPDATE: Admins can update any doc.
-      // Owners can update their own doc unless they are soft-deleted.
-      allow update: if (isAdmin() || isOwner(userId)) && resource.data.get('isDeleted', false) == false;
+      // UPDATE: Admins can update any doc. Owners can update their own doc
+      // unless it is soft-deleted.
+      allow update: if (isAdmin() || isOwner(userId)) && resource.data.isDeleted == false;
       
       // DELETE: Disallow hard deletes. Soft deletes are handled via an 'update'.
       allow delete: if false;
@@ -54,6 +54,7 @@ service cloud.firestore {
 
       match /followers/{followerId} {
         allow get, list: if isSignedIn();
+        // A user can only add/remove themself from another user's followers list.
         allow create, delete: if isOwner(followerId);
         allow update: if false;
       }
@@ -69,12 +70,12 @@ service cloud.firestore {
     }
 
     match /unbanRequests/{requestId} {
-      // A user can create their own unban request, but only if one isn't already pending.
+      // CREATE: A user can create their own unban request, but only if one isn't already pending.
       // This `get` is safe as it's in a `create` rule, not a `list` rule.
       allow create: if isOwner(request.resource.data.userId) 
                     && get(/databases/$(database)/documents/users/$(request.resource.data.userId)).data.get('hasPendingUnbanRequest', false) == false;
       
-      // Only admins can manage unban requests.
+      // LIST, GET, UPDATE, DELETE: Only admins can manage unban requests.
       allow list, get, update, delete: if isAdmin();
     }
 
@@ -97,13 +98,13 @@ service cloud.firestore {
 
       match /messages/{messageId} {
           function isParentGroupMember() {
-            // Must use `get` to check parent document for permissions for single doc operations.
+            // Must use `get` to check parent document for single doc operations.
             return isSignedIn() && get(/databases/$(database)/documents/groups/$(groupId)).data.memberIds.hasAny([request.auth.uid]);
           }
           // GET/CREATE: You must be a member of the parent group. This can use get().
           allow get, create: if isParentGroupMember();
 
-          // LIST: The rule can't use get(), so we allow any signed-in user.
+          // LIST: The rule can't use get() for list queries. We allow any signed-in user.
           // Client queries MUST be constructed securely (e.g., only query for groups the user is in).
           allow list: if isSignedIn();
           
@@ -122,6 +123,7 @@ service cloud.firestore {
       function otherParticipantId() {
         return request.resource.data.participants.filter(p => p != request.auth.uid)[0];
       }
+      // This function enforces the mutual-follow requirement for chat creation.
       function isMutualFollow() {
         let currentUserId = request.auth.uid;
         let otherUserId = otherParticipantId();
@@ -130,12 +132,12 @@ service cloud.firestore {
                && exists(/databases/$(database)/documents/users/$(otherUserId)/following/$(currentUserId));
       }
 
-      // Create: Can only create a chat if you are one of the participants, there are only 2, and you mutually follow each other.
+      // CREATE: Can only create a chat if you are a participant and you mutually follow each other.
       allow create: if isCreatingParticipant()
                     && request.resource.data.participants.size() == 2
                     && isMutualFollow();
 
-      // Read/Update: Can only access an existing chat if you are a participant.
+      // GET/LIST/UPDATE: Can only access an existing chat if you are a participant.
       allow get, list, update, delete: if isParticipant();
 
       match /messages/{messageId} {
@@ -144,7 +146,9 @@ service cloud.firestore {
           }
           
           allow get: if isChatParticipant();
-          allow list: if isSignedIn(); // Can't use get() in list, rely on client query security.
+          // LIST: The rule can't use get() for list queries. Rely on client query security.
+          allow list: if isSignedIn();
+          // CREATE: Can only create a message if you are a participant and the sender.
           allow create: if isChatParticipant() && request.resource.data.senderId == request.auth.uid;
           allow update, delete: if false;
       }
