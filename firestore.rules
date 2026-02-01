@@ -8,11 +8,9 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    // Admin check MUST rely on custom claims.
+    // Check for admin role in the user's Firestore document.
     function isAdmin() {
-      // In production, you would set this claim using a Cloud Function
-      // after verifying a user's role.
-      return isSignedIn() && request.auth.token.admin == true;
+      return isSignedIn() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
     }
     
     function isOwner(userId) {
@@ -36,8 +34,11 @@ service cloud.firestore {
       allow list: if isSignedIn();
 
       // UPDATE: Admins can update any doc. Owners can update their own doc
-      // unless it is soft-deleted.
-      allow update: if (isAdmin() || isOwner(userId)) && resource.data.get('isDeleted', false) == false;
+      // but are NOT allowed to change their role or ban status.
+      allow update: if isAdmin() || 
+                     (isOwner(userId) && 
+                      resource.data.get('isDeleted', false) == false &&
+                      !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role', 'isBanned', 'isDeleted', 'banExpiresAt', 'hasPendingUnbanRequest']));
       
       // DELETE: Disallow hard deletes. Soft deletes are handled via an 'update'.
       allow delete: if false;
