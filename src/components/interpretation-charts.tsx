@@ -1,9 +1,10 @@
+
 'use client';
 
 import { useProgress } from '@/hooks/use-progress';
 import { useSyllabus } from '@/contexts/syllabus-context';
 import { useUserProfile } from '@/contexts/user-profile-context';
-import { Loader2, CheckCircle2, Target, BrainCircuit, ListChecks } from 'lucide-react';
+import { Loader2, CheckCircle2, Target, BrainCircuit, ListChecks, Download } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from './ui/card';
 import {
   PieChart,
@@ -17,9 +18,13 @@ import {
   Legend,
   ResponsiveContainer,
 } from 'recharts';
-import { useMemo } from 'react';
+import { useMemo, useState, useRef, useEffect } from 'react';
 import type { Subject } from '@/lib/types';
 import { ALL_SUBJECTS } from '@/lib/neet-syllabus';
+import { Button } from './ui/button';
+import { ProgressPdfLayout } from './progress-pdf-layout';
+import jsPDF from 'jspdf';
+import html2canvas from 'html2canvas';
 
 
 const COLORS = ['hsl(var(--primary))', 'hsl(var(--muted))'];
@@ -55,6 +60,10 @@ export function InterpretationCharts() {
   const { progress, isLoaded: progressLoaded } = useProgress();
   const { syllabuses, loading: syllabusLoading } = useSyllabus();
   const { profile, loading: profileLoading } = useUserProfile();
+
+  const [isDownloading, setIsDownloading] = useState(false);
+  const pdfRef = useRef<HTMLDivElement>(null);
+  const [pdfContent, setPdfContent] = useState<any | null>(null);
 
   const chartData = useMemo(() => {
     if (!profile || !syllabuses || !progress) return null;
@@ -155,6 +164,48 @@ export function InterpretationCharts() {
   }, [profile, syllabuses, progress]);
 
 
+  useEffect(() => {
+    if (pdfContent && pdfRef.current) {
+        html2canvas(pdfRef.current, { scale: 3, useCORS: true }).then((canvas) => {
+            const imgData = canvas.toDataURL('image/png');
+            const pdf = new jsPDF('p', 'mm', 'a4');
+            const pdfWidth = pdf.internal.pageSize.getWidth();
+            const pdfHeight = pdf.internal.pageSize.getHeight();
+            const imgWidth = canvas.width;
+            const imgHeight = canvas.height;
+            const ratio = imgWidth / pdfWidth;
+            const finalHeight = imgHeight / ratio;
+            let heightLeft = finalHeight;
+            let position = 0;
+
+            pdf.addImage(imgData, 'PNG', 0, 0, pdfWidth, finalHeight);
+            heightLeft -= pdfHeight;
+
+            while (heightLeft > 0) {
+                position = heightLeft - finalHeight;
+                pdf.addPage();
+                pdf.addImage(imgData, 'PNG', 0, position, pdfWidth, finalHeight);
+                heightLeft -= pdfHeight;
+            }
+            pdf.save(`Progress-Report-${profile?.displayName}.pdf`);
+            setPdfContent(null);
+            setIsDownloading(false);
+        }).catch(e => {
+            console.error("Error generating PDF:", e);
+            setPdfContent(null);
+            setIsDownloading(false);
+        });
+    }
+}, [pdfContent, profile?.displayName]);
+
+const handleDownload = () => {
+    if (!profile || !progress || !syllabuses || !chartData) return;
+    setIsDownloading(true);
+    const syllabusToDownload = ALL_SUBJECTS[profile.exam!];
+    setPdfContent({ profile, progress, allSyllabus: syllabusToDownload, chartData });
+};
+
+
   if (profileLoading || syllabusLoading || !progressLoaded) {
     return (
       <div className="flex h-96 items-center justify-center">
@@ -171,6 +222,19 @@ export function InterpretationCharts() {
 
   return (
     <div className="grid gap-6 auto-rows-min">
+         {pdfContent && (
+            <div style={{ position: 'absolute', left: '-9999px', top: 0 }}>
+                <div ref={pdfRef}>
+                    <ProgressPdfLayout {...pdfContent} />
+                </div>
+            </div>
+        )}
+        <div className="flex justify-end">
+            <Button onClick={handleDownload} disabled={isDownloading}>
+                {isDownloading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Download className="mr-2 h-4 w-4" />}
+                Download Report
+            </Button>
+        </div>
         <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
             <StatCard 
                 title="Chapters Completed"
