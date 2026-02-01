@@ -1,10 +1,9 @@
-
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
 import { useFirestore } from '@/firebase/provider';
 import { useUserProfile, type UserProfile } from '@/contexts/user-profile-context';
-import { collection, query, orderBy, onSnapshot, addDoc, serverTimestamp, doc, getDoc, getDocs, where, writeBatch, documentId, updateDoc } from 'firebase/firestore';
+import { collection, query, orderBy, onSnapshot, addDoc, serverTimestamp, doc, getDoc, getDocs, where, writeBatch, documentId, updateDoc, deleteDoc } from 'firebase/firestore';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -17,6 +16,7 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { useToast } from '@/hooks/use-toast';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from './ui/alert-dialog';
 import { AddGroupMemberDialog } from './add-group-member-dialog';
+import { useRouter } from 'next/navigation';
 
 interface GroupMessage {
     id: string;
@@ -48,6 +48,8 @@ export function GroupChatInterface({ groupId }: { groupId: string }) {
     const messagesEndRef = useRef<HTMLDivElement>(null);
     const { toast } = useToast();
     const [isAddMemberDialogOpen, setIsAddMemberDialogOpen] = useState(false);
+    const router = useRouter();
+    const [isDeleting, setIsDeleting] = useState(false);
     
     // Fetch group details and members
     useEffect(() => {
@@ -175,6 +177,23 @@ export function GroupChatInterface({ groupId }: { groupId: string }) {
         }
     }
 
+    const handleDeleteGroup = async () => {
+        if (!group || !isAdmin) return;
+        setIsDeleting(true);
+        try {
+            await deleteDoc(doc(firestore, 'groups', groupId));
+            toast({ title: 'Group Deleted', description: `The group "${group.name}" has been permanently deleted.` });
+            router.push('/dashboard/messages');
+        } catch (error: any) {
+            toast({
+                variant: 'destructive',
+                title: 'Deletion Failed',
+                description: error.message || 'Could not delete the group.',
+            });
+            setIsDeleting(false);
+        }
+    };
+
     if (loading || !group) {
         return <div className="flex justify-center items-center h-full"><Loader2 className="h-8 w-8 animate-spin" /></div>;
     }
@@ -261,6 +280,35 @@ export function GroupChatInterface({ groupId }: { groupId: string }) {
                                 </div>
                             </ScrollArea>
                             {isAdmin && <Button className="w-full mt-4" onClick={() => setIsAddMemberDialogOpen(true)}><UserPlus className="mr-2 h-4 w-4"/> Add Members</Button>}
+                            {isAdmin && (
+                                <>
+                                    <div className="border-t border-destructive/20 my-4" />
+                                    <AlertDialog>
+                                        <AlertDialogTrigger asChild>
+                                            <Button variant="destructive" className="w-full">
+                                                <Trash2 className="mr-2 h-4 w-4"/> Delete Group
+                                            </Button>
+                                        </AlertDialogTrigger>
+                                        <AlertDialogContent>
+                                            <AlertDialogHeader>
+                                                <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+                                                <AlertDialogDescription>
+                                                    This action cannot be undone. This will permanently delete the
+                                                    <span className="font-semibold text-foreground"> {group.name} </span>
+                                                    group and all of its messages.
+                                                </AlertDialogDescription>
+                                            </AlertDialogHeader>
+                                            <AlertDialogFooter>
+                                                <AlertDialogCancel disabled={isDeleting}>Cancel</AlertDialogCancel>
+                                                <AlertDialogAction onClick={handleDeleteGroup} disabled={isDeleting}>
+                                                    {isDeleting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                                                    Delete Group
+                                                </AlertDialogAction>
+                                            </AlertDialogFooter>
+                                        </AlertDialogContent>
+                                    </AlertDialog>
+                                </>
+                            )}
                         </SheetContent>
                     </Sheet>
                 </CardHeader>
