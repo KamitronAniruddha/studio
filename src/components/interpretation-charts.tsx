@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useProgress } from '@/hooks/use-progress';
@@ -92,7 +91,7 @@ export function InterpretationCharts() {
   }, [profile, syllabuses, progress]);
 
 
-  if (progressLoading || syllabusLoading || !progressLoaded) {
+  if (profileLoading || syllabusLoading || !progressLoaded) {
     return (
       <div className="flex h-96 items-center justify-center">
         <Loader2 className="h-12 w-12 animate-spin text-primary" />
