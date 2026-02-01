@@ -46,18 +46,6 @@ service cloud.firestore {
       match /quotes/{quoteId} {
         allow read, write: if isOwner(userId) || isAdmin();
       }
-
-      match /following/{followingId} {
-        allow get, list: if isSignedIn();
-        allow write: if isOwner(userId);
-      }
-
-      match /followers/{followerId} {
-        allow get, list: if isSignedIn();
-        // A user can only add/remove themself from another user's followers list.
-        allow create, delete: if isOwner(followerId);
-        allow update: if false;
-      }
     }
 
     match /userProgress/{userId} {
@@ -109,47 +97,6 @@ service cloud.firestore {
           allow list: if isSignedIn();
           
           // No one can update or delete messages.
-          allow update, delete: if false;
-      }
-    }
-
-    match /privateChats/{chatId} {
-      function isParticipant() {
-        return isSignedIn() && resource.data.participants.hasAny([request.auth.uid]);
-      }
-      function isCreatingParticipant() {
-        return isSignedIn() && request.resource.data.participants.hasAny([request.auth.uid]);
-      }
-      function otherParticipantId() {
-        return request.resource.data.participants.filter(p => p != request.auth.uid)[0];
-      }
-      // This function enforces the mutual-follow requirement for chat creation.
-      function isMutualFollow() {
-        let currentUserId = request.auth.uid;
-        let otherUserId = otherParticipantId();
-        // This is the critical check. It requires read access on the `following` subcollections.
-        return exists(/databases/$(database)/documents/users/$(currentUserId)/following/$(otherUserId))
-               && exists(/databases/$(database)/documents/users/$(otherUserId)/following/$(currentUserId));
-      }
-
-      // CREATE: Can only create a chat if you are a participant and you mutually follow each other.
-      allow create: if isCreatingParticipant()
-                    && request.resource.data.participants.size() == 2
-                    && isMutualFollow();
-
-      // GET/LIST/UPDATE: Can only access an existing chat if you are a participant.
-      allow get, list, update, delete: if isParticipant();
-
-      match /messages/{messageId} {
-          function isChatParticipant() {
-              return isSignedIn() && get(/databases/$(database)/documents/privateChats/$(chatId)).data.participants.hasAny([request.auth.uid]);
-          }
-          
-          allow get: if isChatParticipant();
-          // LIST: The rule can't use get() for list queries. Rely on client query security.
-          allow list: if isSignedIn();
-          // CREATE: Can only create a message if you are a participant and the sender.
-          allow create: if isChatParticipant() && request.resource.data.senderId == request.auth.uid;
           allow update, delete: if false;
       }
     }
