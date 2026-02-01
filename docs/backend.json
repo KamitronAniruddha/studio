@@ -74,6 +74,33 @@
         "onboardingCompleted"
       ]
     },
+    "ChapterProgress": {
+      "title": "Chapter Progress",
+      "description": "Stores a user's progress for a single chapter.",
+      "type": "object",
+      "properties": {
+        "completed": {
+          "type": "boolean",
+          "description": "Whether the chapter is marked as completed."
+        },
+        "questions": {
+          "type": "number",
+          "description": "Number of questions practiced."
+        },
+        "confidence": {
+          "type": "number",
+          "description": "User's confidence level from 0 to 100."
+        },
+        "revisions": {
+          "type": "array",
+          "description": "An array of timestamps (numbers) for each revision.",
+          "items": {
+            "type": "number"
+          }
+        }
+      },
+      "required": ["completed", "questions", "confidence", "revisions"]
+    },
     "UserProgress": {
       "title": "User Progress",
       "description": "Stores a user's progress through the syllabus.",
@@ -81,7 +108,13 @@
       "properties": {
         "progress": {
           "type": "object",
-          "description": "An object where keys are subjects and values are objects of chapter progress."
+          "description": "An object where keys are subjects and values are objects of chapter progress.",
+           "additionalProperties": {
+              "type": "object",
+              "additionalProperties": {
+                  "$ref": "#/backend/entities/ChapterProgress"
+              }
+          }
         }
       },
       "required": [
