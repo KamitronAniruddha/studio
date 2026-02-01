@@ -38,7 +38,7 @@ interface Group {
 
 export function GroupChatInterface({ groupId }: { groupId: string }) {
     const firestore = useFirestore();
-    const { profile: currentUserProfile } = useUserProfile();
+    const { profile: currentUserProfile, loading: profileLoading } = useUserProfile();
     const [messages, setMessages] = useState<GroupMessage[]>([]);
     const [newMessage, setNewMessage] = useState('');
     const [group, setGroup] = useState<Group | null>(null);
@@ -178,6 +178,7 @@ export function GroupChatInterface({ groupId }: { groupId: string }) {
     }
 
     const handleDeleteGroup = async () => {
+        const isAdmin = currentUserProfile?.uid === group?.adminId;
         if (!group || !isAdmin) return;
         setIsDeleting(true);
         try {
@@ -194,7 +195,7 @@ export function GroupChatInterface({ groupId }: { groupId: string }) {
         }
     };
 
-    if (loading || !group) {
+    if (loading || profileLoading || !group) {
         return <div className="flex justify-center items-center h-full"><Loader2 className="h-8 w-8 animate-spin" /></div>;
     }
 
@@ -300,7 +301,7 @@ export function GroupChatInterface({ groupId }: { groupId: string }) {
                                             </AlertDialogHeader>
                                             <AlertDialogFooter>
                                                 <AlertDialogCancel disabled={isDeleting}>Cancel</AlertDialogCancel>
-                                                <AlertDialogAction onClick={handleDeleteGroup} disabled={isDeleting}>
+                                                <AlertDialogAction onClick={handleDeleteGroup} disabled={isDeleting} className="bg-destructive hover:bg-destructive/90 text-destructive-foreground">
                                                     {isDeleting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                                                     Delete Group
                                                 </AlertDialogAction>
