@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useProgress, type ChapterProgress } from '@/hooks/use-progress';
@@ -12,8 +11,10 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Slider } from '@/components/ui/slider';
 import { useUserProfile } from '@/contexts/user-profile-context';
 import { Button } from './ui/button';
-import { History } from 'lucide-react';
+import { History, Clock } from 'lucide-react';
 import { format } from 'date-fns';
+import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
+import { ScrollArea } from './ui/scroll-area';
 
 interface ChapterTrackerProps {
   subject: Subject;
@@ -57,9 +58,6 @@ export function ChapterTracker({ subject }: ChapterTrackerProps) {
         ))
       ) : chapters.map((chapter) => {
         const chapterData = subjectProgress[chapter];
-        const lastRevised = chapterData?.revisions?.length > 0 
-            ? chapterData.revisions[chapterData.revisions.length - 1]
-            : null;
 
         return (
             <Card
@@ -116,19 +114,36 @@ export function ChapterTracker({ subject }: ChapterTrackerProps) {
                 
                 <div className="border-t border-border/50 pt-3 space-y-2">
                     <div className="flex justify-between items-center">
-                        <div className='text-sm text-muted-foreground'>
-                            Revisions: <span className='font-bold text-foreground'>{chapterData?.revisions?.length || 0}</span>
-                        </div>
+                        <Popover>
+                            <PopoverTrigger asChild>
+                                <Button variant="link" size="sm" className="text-sm text-muted-foreground p-0 h-auto decoration-dashed hover:decoration-solid">
+                                    Revisions: <span className='font-bold text-foreground ml-1'>{chapterData?.revisions?.length || 0}</span>
+                                </Button>
+                            </PopoverTrigger>
+                            <PopoverContent className="w-64" align="start">
+                                <h4 className="font-semibold text-center mb-3">Revision History</h4>
+                                <ScrollArea className="h-48">
+                                    {chapterData?.revisions && chapterData.revisions.length > 0 ? (
+                                        <div className="space-y-3">
+                                            {chapterData.revisions.slice().reverse().map((timestamp, index) => (
+                                                <div key={index} className="text-sm text-muted-foreground flex items-center gap-2">
+                                                    <Clock className="h-3 w-3 shrink-0" />
+                                                    <span>{format(new Date(timestamp), "PPp")}</span>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    ) : (
+                                        <p className="text-sm text-muted-foreground text-center py-4">No revisions yet.</p>
+                                    )}
+                                </ScrollArea>
+                            </PopoverContent>
+                        </Popover>
+                        
                         <Button variant="outline" size="sm" onClick={() => handleRevision(chapter)}>
                             <History className='mr-2 h-4 w-4' />
-                            Revise
+                            Revise Now
                         </Button>
                     </div>
-                     {lastRevised && (
-                        <p className="text-xs text-muted-foreground text-right">
-                            Last revised: {format(new Date(lastRevised), 'PP')}
-                        </p>
-                    )}
                 </div>
             </div>
             </Card>
