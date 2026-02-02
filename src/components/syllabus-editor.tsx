@@ -1,6 +1,7 @@
+
 'use client';
 
-import { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useFirestore } from '@/firebase/provider';
 import { collection, getDocs, doc, setDoc, writeBatch } from 'firebase/firestore';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -19,10 +20,13 @@ import {
 } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
-import { Loader2, Save, AlertTriangle } from 'lucide-react';
+import { Loader2, Save, AlertTriangle, Download } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { ALL_SUBJECTS } from '@/lib/neet-syllabus';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from './ui/alert-dialog';
+import { SyllabusPdfLayout } from './syllabus-pdf-layout';
+import jsPDF from 'jspdf';
+import html2canvas from 'html2canvas';
 
 interface SyllabusDoc {
     id: string;
@@ -97,6 +101,10 @@ export function SyllabusEditor() {
     const [isLoading, setIsLoading] = useState(true);
     const [isSeeding, setIsSeeding] = useState(false);
 
+    const [isDownloading, setIsDownloading] = useState(false);
+    const pdfRef = useRef<HTMLDivElement>(null);
+    const [pdfContent, setPdfContent] = useState<{exam: 'NEET' | 'JEE', syllabus: any} | null>(null);
+
     const fetchSyllabuses = async () => {
         setIsLoading(true);
         try {
@@ -134,6 +142,52 @@ export function SyllabusEditor() {
         fetchSyllabuses();
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
+
+    useEffect(() => {
+        if (pdfContent && pdfRef.current) {
+            html2canvas(pdfRef.current, { scale: 3, useCORS: true }).then((canvas) => {
+                const imgData = canvas.toDataURL('image/png');
+                const pdf = new jsPDF('p', 'mm', 'a4');
+                const pdfWidth = pdf.internal.pageSize.getWidth();
+                const pdfHeight = pdf.internal.pageSize.getHeight();
+                const imgWidth = canvas.width;
+                const imgHeight = canvas.height;
+                const ratio = imgWidth / pdfWidth;
+                const finalHeight = imgHeight / ratio;
+                let heightLeft = finalHeight;
+                let position = 0;
+
+                pdf.addImage(imgData, 'PNG', 0, 0, pdfWidth, finalHeight);
+                heightLeft -= pdfHeight;
+
+                while (heightLeft > 0) {
+                    position = heightLeft - finalHeight;
+                    pdf.addPage();
+                    pdf.addImage(imgData, 'PNG', 0, position, pdfWidth, finalHeight);
+                    heightLeft -= pdfHeight;
+                }
+                pdf.save(`${pdfContent.exam}-Syllabus.pdf`);
+                setPdfContent(null); // Clean up
+                setIsDownloading(false);
+            }).catch(e => {
+                console.error("Error generating PDF:", e);
+                setPdfContent(null);
+                setIsDownloading(false);
+                toast({
+                    variant: 'destructive',
+                    title: 'Download Failed',
+                    description: 'Could not generate PDF. Please try again.',
+                });
+            });
+        }
+    }, [pdfContent, toast]);
+
+
+    const handleDownload = (exam: 'NEET' | 'JEE') => {
+        setIsDownloading(true);
+        const syllabusToDownload = ALL_SUBJECTS[exam];
+        setPdfContent({ exam, syllabus: syllabusToDownload });
+    };
 
     const handleSeedData = async () => {
         setIsSeeding(true);
@@ -207,6 +261,13 @@ export function SyllabusEditor() {
 
     return (
         <div className="space-y-6">
+            {pdfContent && (
+                <div style={{ position: 'absolute', left: '-9999px', top: 0, zIndex: -1 }}>
+                    <div ref={pdfRef}>
+                        <SyllabusPdfLayout exam={pdfContent.exam} allSyllabus={pdfContent.syllabus} />
+                    </div>
+                </div>
+            )}
             <Card>
                 <CardHeader className="flex flex-row items-center justify-between">
                     <div>
@@ -243,10 +304,22 @@ export function SyllabusEditor() {
                     <TabsTrigger value="neet">NEET Syllabus</TabsTrigger>
                     <TabsTrigger value="jee">JEE Syllabus</TabsTrigger>
                 </TabsList>
-                <TabsContent value="neet">
+                <TabsContent value="neet" className="space-y-4">
+                    <div className="flex justify-end">
+                        <Button onClick={() => handleDownload('NEET')} disabled={isDownloading || isLoading}>
+                            {isDownloading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Download className="mr-2 h-4 w-4" />}
+                            Download PDF
+                        </Button>
+                    </div>
                     {renderSyllabus('NEET')}
                 </TabsContent>
-                <TabsContent value="jee">
+                <TabsContent value="jee" className="space-y-4">
+                    <div className="flex justify-end">
+                        <Button onClick={() => handleDownload('JEE')} disabled={isDownloading || isLoading}>
+                            {isDownloading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Download className="mr-2 h-4 w-4" />}
+                            Download PDF
+                        </Button>
+                    </div>
                     {renderSyllabus('JEE')}
                 </TabsContent>
             </Tabs>

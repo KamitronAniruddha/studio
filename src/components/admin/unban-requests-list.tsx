@@ -1,9 +1,8 @@
-
 'use client';
 
 import { useEffect, useState } from 'react';
 import { useFirestore } from '@/firebase/provider';
-import { collection, getDocs, query, orderBy, where, doc, writeBatch } from 'firebase/firestore';
+import { collection, getDocs, doc, writeBatch } from 'firebase/firestore';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { AlertTriangle, Check, X } from 'lucide-react';
@@ -40,12 +39,19 @@ export function UnbanRequestsList() {
             setError(null);
             try {
                 const requestsRef = collection(firestore, 'unbanRequests');
-                const q = query(requestsRef, where('status', '==', 'pending'), orderBy('createdAt', 'asc'));
-                const querySnapshot = await getDocs(q);
-                const requestList = querySnapshot.docs.map(doc => ({
-                    id: doc.id,
-                    ...doc.data(),
-                } as UnbanRequest));
+                const querySnapshot = await getDocs(requestsRef);
+                const requestList = querySnapshot.docs
+                    .map(doc => ({
+                        id: doc.id,
+                        ...doc.data(),
+                    } as UnbanRequest))
+                    .filter(req => req.status === 'pending')
+                    .sort((a, b) => {
+                        if (!a.createdAt) return 1;
+                        if (!b.createdAt) return -1;
+                        return a.createdAt.toDate().getTime() - b.createdAt.toDate().getTime();
+                    });
+
                 setRequests(requestList);
             } catch (err: any) {
                 console.error("Error fetching unban requests:", err);
@@ -66,11 +72,16 @@ export function UnbanRequestsList() {
             const requestRef = doc(firestore, 'unbanRequests', request.id);
             batch.update(requestRef, { status: 'reviewed' });
 
-            // 2. If approved, unban the user
+            // 2. Update the user's pending status and ban status if approved
+            const userRef = doc(firestore, 'users', request.userId);
+            const userUpdatePayload: any = {
+                hasPendingUnbanRequest: false,
+            };
             if (approve) {
-                const userRef = doc(firestore, 'users', request.userId);
-                batch.update(userRef, { isBanned: false, banExpiresAt: null });
+                userUpdatePayload.isBanned = false;
+                userUpdatePayload.banExpiresAt = null;
             }
+            batch.update(userRef, userUpdatePayload);
 
             await batch.commit();
 

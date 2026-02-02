@@ -3,7 +3,7 @@
 import { useUserProfile } from '@/contexts/user-profile-context';
 import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
-import { Loader2, Home } from 'lucide-react';
+import { Loader2, Home, ArrowLeft } from 'lucide-react';
 import { useUser } from '@/firebase/auth/use-user';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
@@ -64,6 +64,9 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         </div>
         <div className="flex flex-col">
             <header className="flex h-14 items-center gap-4 border-b bg-muted/40 px-4 lg:h-[60px] lg:px-6">
+                 <Button variant="outline" size="icon" onClick={() => router.back()} aria-label="Go back">
+                    <ArrowLeft className="h-4 w-4" />
+                 </Button>
                  <div className="w-full flex-1">
                     <h1 className="text-xl font-semibold">Admin Dashboard</h1>
                  </div>

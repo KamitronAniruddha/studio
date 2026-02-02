@@ -12,6 +12,7 @@ export interface ChapterProgress {
   completed: boolean;
   questions: number;
   confidence: number;
+  revisions: number[]; // Array of timestamps
 }
 
 export type ProgressState = Record<Subject, Record<string, ChapterProgress>>;
@@ -33,6 +34,7 @@ const getInitialState = (exam: 'NEET' | 'JEE', syllabusData: SyllabusData | null
             completed: false,
             questions: 0,
             confidence: 50,
+            revisions: [],
           };
         }
     }
@@ -75,7 +77,14 @@ export function ProgressProvider({ children }: { children: React.ReactNode }) {
             // Merge with initial state to handle syllabus changes
             for (const subject of Object.keys(initialState) as Subject[]) {
               if (storedProgress[subject]) {
-                initialState[subject] = { ...initialState[subject], ...storedProgress[subject] };
+                 for (const chapter of Object.keys(initialState[subject])) {
+                    if (storedProgress[subject][chapter]) {
+                        initialState[subject][chapter] = {
+                            ...initialState[subject][chapter],
+                            ...storedProgress[subject][chapter],
+                        }
+                    }
+                 }
               }
             }
             setProgress(initialState);
@@ -103,7 +112,7 @@ export function ProgressProvider({ children }: { children: React.ReactNode }) {
 
     setProgress(prev => {
       const newProgressState = { ...prev };
-      const currentChapterProgress = newProgressState[subject]?.[chapter] || { completed: false, questions: 0, confidence: 50 };
+      const currentChapterProgress = newProgressState[subject]?.[chapter] || { completed: false, questions: 0, confidence: 50, revisions: [] };
       
       newProgressState[subject] = {
         ...newProgressState[subject],
