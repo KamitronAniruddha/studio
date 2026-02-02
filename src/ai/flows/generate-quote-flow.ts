@@ -23,7 +23,7 @@ const prompt = ai.definePrompt({
   name: 'generateQuotePrompt',
   input: {schema: GenerateQuoteInputSchema},
   output: {schema: GenerateQuoteOutputSchema},
-  prompt: `Generate a short, powerful, and original motivational quote for a student preparing for the highly competitive {{exam}} exam in India. The quote should be inspiring and encourage perseverance and focus.`,
+  prompt: `Generate a short, powerful, and original motivational quote for a student preparing for the highly competitive {{exam}} exam in India. The quote should be inspiring and encourage perseverance and focus. Respond with a JSON object containing the quote, like this: {"quote": "Your generated quote here."}`,
 });
 
 const generateQuoteFlow = ai.defineFlow(

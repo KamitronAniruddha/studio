@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useProgress, type ChapterProgress } from '@/hooks/use-progress';
@@ -11,6 +10,11 @@ import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Slider } from '@/components/ui/slider';
 import { useUserProfile } from '@/contexts/user-profile-context';
+import { Button } from './ui/button';
+import { History, Clock } from 'lucide-react';
+import { format } from 'date-fns';
+import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
+import { ScrollArea } from './ui/scroll-area';
 
 interface ChapterTrackerProps {
   subject: Subject;
@@ -25,7 +29,7 @@ export function ChapterTracker({ subject }: ChapterTrackerProps) {
     return (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
             {Array.from({ length: 12 }).map((_, i) => (
-                <Skeleton key={i} className="h-48 w-full rounded-xl" />
+                <Skeleton key={i} className="h-56 w-full rounded-xl" />
             ))}
         </div>
     );
@@ -38,68 +42,113 @@ export function ChapterTracker({ subject }: ChapterTrackerProps) {
   const handleUpdate = (chapter: string, values: Partial<ChapterProgress>) => {
     updateProgress(subject, chapter, values);
   };
+  
+  const handleRevision = (chapter: string) => {
+    const chapterData = subjectProgress[chapter];
+    const newRevisions = [...(chapterData?.revisions || []), Date.now()];
+    updateProgress(subject, chapter, { revisions: newRevisions });
+  };
+
 
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
       {!isLoaded || !subjectProgress ? (
         Array.from({ length: 12 }).map((_, i) => (
-            <Skeleton key={i} className="h-48 w-full rounded-xl" />
+            <Skeleton key={i} className="h-56 w-full rounded-xl" />
         ))
-      ) : chapters.map((chapter) => (
-        <Card
-          key={chapter}
-          className="flex flex-col justify-between p-5 transition-all duration-300 ease-in-out border-primary/10 hover:border-primary/30 hover:shadow-2xl hover:shadow-primary/10 hover:-translate-y-1 bg-card/50 backdrop-blur-sm data-[completed=true]:border-accent/50 data-[completed=true]:bg-accent/10"
-          data-completed={subjectProgress[chapter]?.completed}
-        >
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{subject.replace('-', ' ')}</p>
-            <h3 className="font-bold mt-1 text-xl text-foreground">{chapter}</h3>
-          </div>
+      ) : chapters.map((chapter) => {
+        const chapterData = subjectProgress[chapter];
 
-          <div className="space-y-5 mt-4">
-            <div className="space-y-2">
-              <div className="flex justify-between items-center">
-                <Label htmlFor={`confidence-${chapter}`} className="text-sm font-medium">Confidence</Label>
-                <span className="text-sm font-mono w-10 text-right text-primary font-semibold">{subjectProgress[chapter]?.confidence ?? 50}%</span>
-              </div>
-              <Slider
-                  id={`confidence-${chapter}`}
-                  min={0}
-                  max={100}
-                  step={10}
-                  value={[subjectProgress[chapter]?.confidence ?? 50]}
-                  onValueChange={(value) => handleUpdate(chapter, { confidence: value[0] })}
-                  aria-label={`Confidence for ${chapter}`}
-              />
+        return (
+            <Card
+            key={chapter}
+            className="flex flex-col justify-between p-5 transition-all duration-300 ease-in-out border-primary/10 hover:border-primary/30 hover:shadow-2xl hover:shadow-primary/10 hover:-translate-y-1 bg-card/50 backdrop-blur-sm data-[completed=true]:border-accent/50 data-[completed=true]:bg-accent/10"
+            data-completed={chapterData?.completed}
+            >
+            <div>
+                <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{subject.replace('-', ' ')}</p>
+                <h3 className="font-bold mt-1 text-xl text-foreground">{chapter}</h3>
             </div>
 
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                  <Label htmlFor={`questions-${chapter}`} className="text-sm font-medium">MCQs</Label>
-                  <Input
-                    id={`questions-${chapter}`}
-                    type="number"
-                    min="0"
-                    className="w-20 h-9 bg-background/50 border-border/80"
-                    placeholder="0"
-                    value={subjectProgress[chapter]?.questions ?? ''}
-                    onChange={(e) => handleUpdate(chapter, { questions: parseInt(e.target.value, 10) || 0 })}
-                    aria-label={`Questions for ${chapter}`}
-                  />
-              </div>
-              <div className="flex items-center gap-3">
-                  <Label htmlFor={`switch-${chapter}`} className="text-sm font-medium">Done</Label>
-                  <Switch
-                    id={`switch-${chapter}`}
-                    checked={subjectProgress[chapter]?.completed ?? false}
-                    onCheckedChange={(checked) => handleUpdate(chapter, { completed: checked })}
-                    aria-label={`Mark ${chapter} as completed`}
-                  />
-              </div>
+            <div className="space-y-5 mt-4">
+                <div className="space-y-2">
+                <div className="flex justify-between items-center">
+                    <Label htmlFor={`confidence-${chapter}`} className="text-sm font-medium">Confidence</Label>
+                    <span className="text-sm font-mono w-10 text-right text-primary font-semibold">{chapterData?.confidence ?? 50}%</span>
+                </div>
+                <Slider
+                    id={`confidence-${chapter}`}
+                    min={0}
+                    max={100}
+                    step={10}
+                    value={[chapterData?.confidence ?? 50]}
+                    onValueChange={(value) => handleUpdate(chapter, { confidence: value[0] })}
+                    aria-label={`Confidence for ${chapter}`}
+                />
+                </div>
+
+                <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                    <Label htmlFor={`questions-${chapter}`} className="text-sm font-medium">MCQs</Label>
+                    <Input
+                        id={`questions-${chapter}`}
+                        type="number"
+                        min="0"
+                        className="w-20 h-9 bg-background/50 border-border/80"
+                        placeholder="0"
+                        value={chapterData?.questions ?? ''}
+                        onChange={(e) => handleUpdate(chapter, { questions: parseInt(e.target.value, 10) || 0 })}
+                        aria-label={`Questions for ${chapter}`}
+                    />
+                </div>
+                <div className="flex items-center gap-3">
+                    <Label htmlFor={`switch-${chapter}`} className="text-sm font-medium">Done</Label>
+                    <Switch
+                        id={`switch-${chapter}`}
+                        checked={chapterData?.completed ?? false}
+                        onCheckedChange={(checked) => handleUpdate(chapter, { completed: checked })}
+                        aria-label={`Mark ${chapter} as completed`}
+                    />
+                </div>
+                </div>
+                
+                <div className="border-t border-border/50 pt-3 space-y-2">
+                    <div className="flex justify-between items-center">
+                        <Popover>
+                            <PopoverTrigger asChild>
+                                <Button variant="link" size="sm" className="text-sm text-muted-foreground p-0 h-auto decoration-dashed hover:decoration-solid">
+                                    Revisions: <span className='font-bold text-foreground ml-1'>{chapterData?.revisions?.length || 0}</span>
+                                </Button>
+                            </PopoverTrigger>
+                            <PopoverContent className="w-64" align="start">
+                                <h4 className="font-semibold text-center mb-3">Revision History</h4>
+                                <ScrollArea className="h-48">
+                                    {chapterData?.revisions && chapterData.revisions.length > 0 ? (
+                                        <div className="space-y-3">
+                                            {chapterData.revisions.slice().reverse().map((timestamp, index) => (
+                                                <div key={index} className="text-sm text-muted-foreground flex items-center gap-2">
+                                                    <Clock className="h-3 w-3 shrink-0" />
+                                                    <span>{format(new Date(timestamp), "PPp")}</span>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    ) : (
+                                        <p className="text-sm text-muted-foreground text-center py-4">No revisions yet.</p>
+                                    )}
+                                </ScrollArea>
+                            </PopoverContent>
+                        </Popover>
+                        
+                        <Button variant="outline" size="sm" onClick={() => handleRevision(chapter)}>
+                            <History className='mr-2 h-4 w-4' />
+                            Revise Now
+                        </Button>
+                    </div>
+                </div>
             </div>
-          </div>
-        </Card>
-      ))}
+            </Card>
+        )
+      })}
     </div>
   );
 }

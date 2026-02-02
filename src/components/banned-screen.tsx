@@ -4,10 +4,10 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Ban, Loader2, Send } from 'lucide-react';
 import { useUser } from '@/firebase/auth/use-user';
 import { Button } from './ui/button';
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useUserProfile } from '@/contexts/user-profile-context';
 import { useFirestore } from '@/firebase/provider';
-import { collection, addDoc, serverTimestamp, query, where, getDocs } from 'firebase/firestore';
+import { collection, addDoc, serverTimestamp, doc, writeBatch } from 'firebase/firestore';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription, DialogClose } from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
@@ -18,43 +18,27 @@ interface BannedScreenProps {
 
 export function BannedScreen({ banExpiresAt }: BannedScreenProps) {
     const { signOut } = useUser();
-    const { profile } = useUserProfile();
+    const { profile, loading: profileLoading } = useUserProfile();
     const firestore = useFirestore();
     const { toast } = useToast();
     const [isDialogOpen, setIsDialogOpen] = useState(false);
     const [reason, setReason] = useState('');
     const [isSubmitting, setIsSubmitting] = useState(false);
-    const [hasPendingRequest, setHasPendingRequest] = useState(false);
-    const [isCheckingStatus, setIsCheckingStatus] = useState(true);
     
     const expiryMessage = banExpiresAt 
         ? `Your access will be restored on ${banExpiresAt.toLocaleString()}.`
         : "This is a permanent ban.";
 
-    useEffect(() => {
-        if (!profile) {
-            setIsCheckingStatus(false);
-            return;
-        };
-    
-        const checkRequestStatus = async () => {
-            setIsCheckingStatus(true);
-            const requestsRef = collection(firestore, 'unbanRequests');
-            const q = query(requestsRef, where("userId", "==", profile.uid), where("status", "==", "pending"));
-            const querySnapshot = await getDocs(q);
-            setHasPendingRequest(!querySnapshot.empty);
-            setIsCheckingStatus(false);
-        };
-    
-        checkRequestStatus();
-    }, [profile, firestore]);
-
     const handleSubmitRequest = async () => {
         if (!profile || !reason.trim()) return;
         setIsSubmitting(true);
         try {
+            const batch = writeBatch(firestore);
+
+            // Create the new request document
             const requestsRef = collection(firestore, 'unbanRequests');
-            await addDoc(requestsRef, {
+            const newRequestRef = doc(requestsRef); // Create a new doc with a random ID
+            batch.set(newRequestRef, {
                 userId: profile.uid,
                 userName: profile.displayName,
                 userEmail: profile.email,
@@ -62,8 +46,14 @@ export function BannedScreen({ banExpiresAt }: BannedScreenProps) {
                 status: 'pending',
                 createdAt: serverTimestamp(),
             });
+
+            // Update the user's profile to indicate a pending request
+            const userDocRef = doc(firestore, 'users', profile.uid);
+            batch.update(userDocRef, { hasPendingUnbanRequest: true });
+            
+            await batch.commit();
+
             toast({ title: 'Request Sent', description: 'An administrator will review your request.' });
-            setHasPendingRequest(true);
             setIsDialogOpen(false);
             setReason('');
         } catch (error: any) {
@@ -92,9 +82,9 @@ export function BannedScreen({ banExpiresAt }: BannedScreenProps) {
 
                     <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
                         <div className="text-center px-4">
-                        {isCheckingStatus ? (
+                        {profileLoading ? (
                             <Loader2 className="h-5 w-5 animate-spin mx-auto text-muted-foreground" />
-                        ) : hasPendingRequest ? (
+                        ) : profile?.hasPendingUnbanRequest ? (
                             <p className="text-sm text-muted-foreground">Your unban request is pending review.</p>
                         ) : (
                             <Button variant="secondary" onClick={() => setIsDialogOpen(true)}>Request Review</Button>

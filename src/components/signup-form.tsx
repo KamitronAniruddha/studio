@@ -63,25 +63,17 @@ export default function SignupForm() {
 
       // Create user document in Firestore
       const userDocRef = doc(firestore, 'users', userCredential.user.uid);
-      const userData: {
-        displayName: string;
-        email: string;
-        onboardingCompleted: boolean;
-        createdAt: any;
-        role?: 'admin' | 'user';
-      } = {
+      const userData = {
         displayName: values.name,
         email: values.email,
         onboardingCompleted: false,
         createdAt: serverTimestamp(),
+        isBanned: false,
+        isDeleted: false,
+        role: 'user', // Always assign 'user' role on client-side signup
       };
 
-      if (values.email === 'aniruddha@tracker.app') {
-        userData.role = 'admin';
-      }
-
       await setDoc(userDocRef, userData);
-
 
       toast({
         title: 'Account Created!',
